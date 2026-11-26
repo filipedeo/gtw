@@ -34,7 +34,7 @@ const GoalPicker: React.FC = () => {
       </div>
       <button
         onClick={() => setGoal('beginner')}
-        className="mt-3 text-xs text-fg-muted hover:text-fg underline"
+        className="mt-1 -ml-3 min-h-[44px] px-3 inline-flex items-center text-xs text-fg-muted hover:text-fg underline"
       >
         Skip
       </button>

@@ -13,6 +13,7 @@ import PracticeRating from './PracticeRating';
 import ActiveRecallPanel from './ActiveRecallPanel';
 import { useActiveRecall } from '../hooks/useActiveRecall';
 import CollapsibleSection from './CollapsibleSection';
+import ExerciseControlGroup from './ExerciseControlGroup';
 
 interface ArpeggioExerciseProps {
   exercise: Exercise;
@@ -259,6 +260,7 @@ function getAllArpeggioShapes(
   stringCount: number,
   maxFret: number
 ): ArpeggioShape[] {
+  if (chordNotes.length > stringCount) return [];
   const notePositions = chordNotes.map(note =>
     getPositionsForNote(note, tuning, stringCount, maxFret)
   );
@@ -427,25 +429,17 @@ const ArpeggioExercise: React.FC<ArpeggioExerciseProps> = ({ exercise }) => {
     return Array.from(shapeGroups.keys());
   }, [shapeGroups]);
 
-  // Filter shapes by selected position group
-  const filteredShapes = useMemo(() => {
-    if (!selectedPositionGroup || selectedPositionGroup === 'all') {
-      return allShapes;
-    }
-    return shapeGroups.get(selectedPositionGroup) || [];
-  }, [allShapes, shapeGroups, selectedPositionGroup]);
+  // Return to All if the tuning or chord no longer has shapes in this position.
+  const positionGroup = shapeGroups.has(selectedPositionGroup) ? selectedPositionGroup : 'all';
+  const filteredShapes = shapeGroups.get(positionGroup) ?? allShapes;
 
   // Get current shape (with bounds checking)
   const currentShapeIndex = Math.min(selectedShapeIndex, Math.max(0, filteredShapes.length - 1));
   const currentShape = filteredShapes[currentShapeIndex];
-  
-  // Legacy compatibility: arpeggioPath is the positions of current shape
-  const arpeggioPath = currentShape?.positions || [];
-
   // Reset shape index when key/quality/position changes
   useEffect(() => {
     setSelectedShapeIndex(0);
-  }, [selectedKey, chordSymbol, selectedPositionGroup]);
+  }, [selectedKey, chordSymbol, positionGroup]);
 
   // Update fretboard when key/quality changes or during playback animation
   const updateHighlights = useCallback(() => {
@@ -460,10 +454,10 @@ const ArpeggioExercise: React.FC<ArpeggioExerciseProps> = ({ exercise }) => {
         const normalizedRoot = normalizeNoteName(selectedKey);
         setRootNote(normalizedRoot);
 
-        if (activeNoteIndex >= 0 && activeNoteIndex < arpeggioPath.length) {
+        if (currentShape && activeNoteIndex >= 0 && activeNoteIndex < currentShape.positions.length) {
           // During playback: highlight single position of active note, rest of path as secondary
-          const activePos = arpeggioPath[activeNoteIndex];
-          const otherPathPositions = arpeggioPath.filter((_, i: number) => i !== activeNoteIndex);
+          const activePos = currentShape.positions[activeNoteIndex];
+          const otherPathPositions = currentShape.positions.filter((_, i) => i !== activeNoteIndex);
           setHighlightedPositions([activePos]);
           setSecondaryHighlightedPositions(otherPathPositions);
         } else if (currentShape) {
@@ -484,13 +478,15 @@ const ArpeggioExercise: React.FC<ArpeggioExerciseProps> = ({ exercise }) => {
           setHighlightedPositions(nonRootPositions);
           setSecondaryHighlightedPositions(rootPositions);
         }
+      } else {
+        clearHighlights();
       }
     } catch (e) {
       console.error('Error computing arpeggio positions:', e);
     }
   }, [
-    selectedKey, chordSymbol, showAllPositions, isActive, activeNoteIndex,
-    stringCount, tuning, maxFret, arpeggioPath, currentShape,
+    selectedKey, chordSymbol, isActive, activeNoteIndex,
+    stringCount, tuning, maxFret, currentShape, clearHighlights,
     setHighlightedPositions, setSecondaryHighlightedPositions, setRootNote,
   ]);
 
@@ -631,7 +627,7 @@ const ArpeggioExercise: React.FC<ArpeggioExerciseProps> = ({ exercise }) => {
       </div>
 
       {/* Key selector */}
-      <CollapsibleSection title="Key" defaultOpen={true}>
+      <ExerciseControlGroup label="Key">
         <div className="flex flex-wrap gap-1">
           {KEYS.map((key) => (
             <button
@@ -649,7 +645,7 @@ const ArpeggioExercise: React.FC<ArpeggioExerciseProps> = ({ exercise }) => {
             </button>
           ))}
         </div>
-      </CollapsibleSection>
+      </ExerciseControlGroup>
 
       {/* Position Selection */}
       <div>
@@ -660,9 +656,9 @@ const ArpeggioExercise: React.FC<ArpeggioExerciseProps> = ({ exercise }) => {
           <button
             onClick={() => setSelectedPositionGroup('all')}
             className={`px-3 py-2 rounded-lg font-medium transition-all text-sm ${
-              selectedPositionGroup === 'all' || selectedPositionGroup === '' ? 'btn-primary' : ''
+              positionGroup === 'all' ? 'btn-primary' : ''
             }`}
-            style={(selectedPositionGroup !== 'all' && selectedPositionGroup !== '') ? {
+            style={positionGroup !== 'all' ? {
               backgroundColor: 'var(--bg-tertiary)',
               color: 'var(--text-secondary)'
             } : {}}
@@ -674,9 +670,9 @@ const ArpeggioExercise: React.FC<ArpeggioExerciseProps> = ({ exercise }) => {
               key={pos}
               onClick={() => setSelectedPositionGroup(pos)}
               className={`px-3 py-2 rounded-lg font-medium transition-all text-sm ${
-                selectedPositionGroup === pos ? 'btn-primary' : ''
+                positionGroup === pos ? 'btn-primary' : ''
               }`}
-              style={selectedPositionGroup !== pos ? {
+              style={positionGroup !== pos ? {
                 backgroundColor: 'var(--bg-tertiary)',
                 color: 'var(--text-secondary)'
               } : {}}
@@ -690,7 +686,7 @@ const ArpeggioExercise: React.FC<ArpeggioExerciseProps> = ({ exercise }) => {
       {/* Shape Variation */}
       <div>
         <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-primary)' }}>
-          Shape Variation ({currentShapeIndex + 1} of {filteredShapes.length})
+          Shape Variation ({currentShape ? currentShapeIndex + 1 : 0} of {filteredShapes.length})
         </label>
         <div className="flex items-center gap-2">
           <button
@@ -711,7 +707,9 @@ const ArpeggioExercise: React.FC<ArpeggioExerciseProps> = ({ exercise }) => {
                 Frets {currentShape.minFret}-{currentShape.maxFret}
               </>
             ) : (
-              'No shapes available'
+              chordNotes.length > 0
+                ? `No one-note-per-string shape on this ${stringCount}-string ${instrument}. The fretboard shows individual chord tones.`
+                : 'No chord tones match this quality and extension.'
             )}
           </div>
           <button
@@ -757,7 +755,7 @@ const ArpeggioExercise: React.FC<ArpeggioExerciseProps> = ({ exercise }) => {
       </CollapsibleSection>
 
       {/* Display Options */}
-      <div className="flex items-center gap-4">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
         <label className="flex items-center gap-2 text-sm min-h-[var(--target-min)]" style={{ color: 'var(--text-primary)' }}>
           <input
             type="checkbox"

@@ -3,32 +3,12 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import MobileDrawer from '../components/MobileDrawer';
 
 // Mock child components to avoid deep rendering
-vi.mock('../components/Fretboard', () => ({ default: () => <div data-testid="fretboard">Fretboard</div> }));
-vi.mock('../components/ProgressDashboard', () => ({ default: ({ showSessionPlanner }: { showSessionPlanner?: boolean }) => <div data-testid="progress-dashboard" data-show-sp={String(showSessionPlanner ?? true)}>ProgressDashboard</div> }));
 vi.mock('../components/AudioControls', () => ({ default: () => <div data-testid="audio-controls">AudioControls</div> }));
 vi.mock('../components/SettingsPanel', () => ({ default: () => <div data-testid="settings-panel">SettingsPanel</div> }));
 
 // Mock stores
 vi.mock('../stores/guitarStore', () => ({
-  useGuitarStore: () => ({ stringCount: 6, setStringCount: vi.fn() }),
-}));
-
-vi.mock('../stores/exerciseStore', () => ({
-  useExerciseStore: () => ({
-    currentExercise: {
-      id: 'test-1',
-      title: 'Test Exercise',
-      description: 'A test description',
-      difficulty: 3,
-      type: 'note-identification',
-      audioRequired: false,
-    },
-  }),
-}));
-
-// Mock useBreakpoint
-vi.mock('../hooks/useBreakpoint', () => ({
-  useBreakpoint: () => ({ isMobile: true, isTablet: false, isDesktop: false }),
+  useGuitarStore: () => ({ instrument: 'guitar', stringCount: 6, setStringCount: vi.fn(), setInstrument: vi.fn() }),
 }));
 
 describe('MobileDrawer', () => {
@@ -37,6 +17,7 @@ describe('MobileDrawer', () => {
     onClose: vi.fn(),
     onSelectTool: vi.fn(),
     onOpenPlanner: vi.fn(),
+    onOpenPracticeTools: vi.fn(),
   };
 
   beforeEach(() => {
@@ -90,21 +71,5 @@ describe('MobileDrawer', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(dialog).toHaveAttribute('aria-label', 'Menu');
-  });
-
-  it('renders all drawer sections', () => {
-    render(<MobileDrawer {...defaultProps} />);
-    expect(screen.getByTestId('fretboard')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open session planner' })).toBeInTheDocument();
-    expect(screen.getByTestId('progress-dashboard')).toBeInTheDocument();
-    expect(screen.getByTestId('audio-controls')).toBeInTheDocument();
-    expect(screen.getByTestId('settings-panel')).toBeInTheDocument();
-    expect(screen.getByText('Test Exercise')).toBeInTheDocument();
-  });
-
-  it('passes showSessionPlanner={false} to ProgressDashboard', () => {
-    render(<MobileDrawer {...defaultProps} />);
-    const pd = screen.getByTestId('progress-dashboard');
-    expect(pd).toHaveAttribute('data-show-sp', 'false');
   });
 });

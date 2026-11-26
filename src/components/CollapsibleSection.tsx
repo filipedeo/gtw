@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { ChevronDownIcon } from './icons';
 
 interface CollapsibleSectionProps {
@@ -17,13 +17,16 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
   borderColor,
 }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
+  const contentId = useId();
 
   return (
     <div>
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
         className="w-full flex items-center justify-between py-2 text-left"
         aria-expanded={isOpen}
+        aria-controls={contentId}
       >
         <span className="text-sm font-semibold" style={{ color: titleColor || 'var(--text-primary)' }}>
           {title}
@@ -38,13 +41,8 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
           <ChevronDownIcon size={14} />
         </span>
       </button>
-      <div
-        className="collapsible-grid"
-        style={{ gridTemplateRows: isOpen ? '1fr' : '0fr' }}
-      >
-        <div className="overflow-hidden">
-          {children}
-        </div>
+      <div id={contentId} hidden={!isOpen}>
+        {children}
       </div>
     </div>
   );

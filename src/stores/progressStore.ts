@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { UserProgress, ExerciseProgress, ReviewItem, SpacedRepetitionData } from '../types/progress';
+import { UserProgress, ExerciseProgress, ReviewItem, SpacedRepetitionData, ImprovPracticeTotals } from '../types/progress';
 import { formatTypeLabel } from '../api/exercises';
 
 export type SkillLevel = 'beginner' | 'intermediate' | 'advanced';
@@ -12,6 +12,7 @@ interface ProgressState {
   
   // Actions
   recordExerciseCompletion: (exerciseId: string, score: number, timeSpent: number, exerciseType?: string) => void;
+  recordImprovPractice: (exerciseId: string, totals: ImprovPracticeTotals) => void;
   updateStreak: () => void;
   getNextReviews: () => ReviewItem[];
   updateReviewItem: (exerciseId: string, quality: number) => void;
@@ -63,7 +64,11 @@ function isValidProgress(p: unknown): p is UserProgress {
     typeof p.longestStreak === 'number' &&
     isRecord(p.exerciseProgress) &&
     Array.isArray(p.weakAreas) &&
-    Array.isArray(p.strongAreas)
+    Array.isArray(p.strongAreas) &&
+    (p.improvPractice === undefined || (isRecord(p.improvPractice) &&
+      Object.values(p.improvPractice).every(totals => isRecord(totals) &&
+        typeof totals.seconds === 'number' && Number.isFinite(totals.seconds) && totals.seconds >= 0 &&
+        typeof totals.rounds === 'number' && Number.isInteger(totals.rounds) && totals.rounds >= 0)))
   );
 }
 
@@ -150,6 +155,20 @@ export const useProgressStore = create<ProgressState>()(
       goal: null,
       setLastExercise: (id) => set({ lastExerciseId: id }),
       setGoal: (goal) => set({ goal }),
+
+      recordImprovPractice: (exerciseId, { seconds, rounds }) => {
+        if (!seconds && !rounds) return;
+        set(({ progress }) => {
+          const previous = progress.improvPractice?.[exerciseId];
+          return { progress: {
+            ...progress,
+            improvPractice: {
+              ...progress.improvPractice,
+              [exerciseId]: { seconds: (previous?.seconds ?? 0) + seconds, rounds: (previous?.rounds ?? 0) + rounds },
+            },
+          } };
+        });
+      },
       
       recordExerciseCompletion: (exerciseId, score, timeSpent, exerciseType) => set((state) => {
         const existing = state.progress.exerciseProgress[exerciseId];

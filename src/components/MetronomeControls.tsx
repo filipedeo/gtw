@@ -54,6 +54,45 @@ const BeatIndicator: React.FC<{ beats: number; active: boolean }> = ({ beats, ac
   );
 };
 
+function RampField({ label, name, value, min, max, onCommit }: {
+  label: string;
+  name: string;
+  value: number;
+  min: number;
+  max: number;
+  onCommit: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <label className="flex min-w-0 flex-col gap-1 text-xs text-fg-muted">
+      {label}
+      <input
+        type="number"
+        min={min}
+        max={max}
+        value={draft ?? value}
+        onChange={event => setDraft(event.currentTarget.value)}
+        onBlur={event => {
+          if (draft !== null && Number.isFinite(event.currentTarget.valueAsNumber)) {
+            onCommit(event.currentTarget.valueAsNumber);
+          }
+          setDraft(null);
+        }}
+        onKeyDown={event => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+        }}
+        className="w-full min-w-0 px-2 py-1.5 rounded-lg text-sm tabular-nums"
+        style={{
+          backgroundColor: 'var(--bg-tertiary)',
+          color: 'var(--text-primary)',
+          border: '1px solid var(--border-color)',
+        }}
+        aria-label={name}
+      />
+    </label>
+  );
+}
+
 const MetronomeControls: React.FC = React.memo(() => {
   const {
     isMetronomeActive,
@@ -263,57 +302,12 @@ const MetronomeControls: React.FC = React.memo(() => {
         </label>
         {ramp.enabled && (
           <div className="grid grid-cols-3 gap-2">
-            <label className="flex flex-col gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
-              Every N bars
-              <input
-                type="number"
-                min={1}
-                max={32}
-                value={ramp.everyBars}
-                onChange={(e) => ramp.setEveryBars(parseInt(e.target.value, 10))}
-                className="w-full px-2 py-1.5 rounded-lg text-sm tabular-nums"
-                style={{
-                  backgroundColor: 'var(--bg-tertiary)',
-                  color: 'var(--text-primary)',
-                  border: '1px solid var(--border-color)',
-                }}
-                aria-label="Ramp every N bars"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
-              +BPM
-              <input
-                type="number"
-                min={1}
-                max={50}
-                value={ramp.step}
-                onChange={(e) => ramp.setStep(parseInt(e.target.value, 10))}
-                className="w-full px-2 py-1.5 rounded-lg text-sm tabular-nums"
-                style={{
-                  backgroundColor: 'var(--bg-tertiary)',
-                  color: 'var(--text-primary)',
-                  border: '1px solid var(--border-color)',
-                }}
-                aria-label="BPM added per ramp step"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
-              Up to BPM
-              <input
-                type="number"
-                min={40}
-                max={300}
-                value={ramp.maxBpm}
-                onChange={(e) => ramp.setMaxBpm(parseInt(e.target.value, 10))}
-                className="w-full px-2 py-1.5 rounded-lg text-sm tabular-nums"
-                style={{
-                  backgroundColor: 'var(--bg-tertiary)',
-                  color: 'var(--text-primary)',
-                  border: '1px solid var(--border-color)',
-                }}
-                aria-label="Maximum BPM for the ramp"
-              />
-            </label>
+            <RampField label="Every N bars" name="Ramp every N bars"
+              value={ramp.everyBars} min={1} max={32} onCommit={ramp.setEveryBars} />
+            <RampField label="+BPM" name="BPM added per ramp step"
+              value={ramp.step} min={1} max={50} onCommit={ramp.setStep} />
+            <RampField label="Up to BPM" name="Maximum BPM for the ramp"
+              value={ramp.maxBpm} min={40} max={300} onCommit={ramp.setMaxBpm} />
           </div>
         )}
       </div>

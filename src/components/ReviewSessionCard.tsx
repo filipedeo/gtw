@@ -14,7 +14,7 @@ import {
 // through every due exercise, most-overdue first, with a persistent progress
 // banner. Purely additive over the stores + the reviewSession engine.
 
-const ReviewSessionCard: React.FC = () => {
+const ReviewSessionCard: React.FC<{ onPractice: () => void }> = ({ onPractice }) => {
   const { getNextReviews } = useProgressStore();
   const { exercises, setSelectedCategory, setCurrentExercise, goToExercise } =
     useExerciseStore();
@@ -23,8 +23,7 @@ const ReviewSessionCard: React.FC = () => {
   const [session, setSession] = useState<ReviewQueueEntry[] | null>(null);
   const [currentId, setCurrentId] = useState<string | null>(null);
 
-  const dueReviews = getNextReviews();
-  const dueCount = dueReviews.length;
+  const dueQueue = session ? null : buildReviewQueue(getNextReviews(), exercises, instrument);
 
   const launch = (exerciseId: string) => {
     setSelectedCategory('all');
@@ -36,20 +35,13 @@ const ReviewSessionCard: React.FC = () => {
       if (ex) setCurrentExercise(ex);
     }
     setCurrentId(exerciseId);
-    if (typeof document !== 'undefined') {
-      requestAnimationFrame(() => {
-        document
-          .querySelector('[data-exercise-container]')
-          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-    }
+    onPractice();
   };
 
   const startSession = () => {
-    const queue = buildReviewQueue(dueReviews, exercises, instrument);
-    if (queue.length === 0) return;
-    setSession(queue);
-    launch(queue[0].exerciseId);
+    if (!dueQueue?.length) return;
+    setSession(dueQueue);
+    launch(dueQueue[0].exerciseId);
   };
 
   const goNext = () => {
@@ -110,31 +102,20 @@ const ReviewSessionCard: React.FC = () => {
   }
 
   // No session running: only nudge when something is actually due.
-  if (dueCount === 0) return null;
+  if (!dueQueue?.length) return null;
+  const dueCount = dueQueue.length;
 
   return (
-    <div
-      className="flex items-center justify-between gap-3 rounded-lg border border-accent/40 bg-accent/5 p-4"
-      role="region"
-      aria-label="Spaced repetition reviews due"
-    >
-      <div className="min-w-0">
-        <p className="text-xs font-semibold uppercase tracking-wide text-accent">
-          Review due
-        </p>
-        <p className="text-sm text-fg">
-          {dueCount} {dueCount === 1 ? 'exercise is' : 'exercises are'} ready to
-          review
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={startSession}
-        className="shrink-0 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:opacity-90"
-      >
-        Start review
-      </button>
-    </div>
+    <button type="button" onClick={startSession} aria-label="Start review" aria-describedby="review-due-detail"
+      className="launch-card flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent/40 bg-accent/5 p-4">
+      <span className="min-w-0">
+        <strong className="block text-xs font-semibold uppercase tracking-wide text-accent">Review due</strong>
+        <span id="review-due-detail" className="block text-sm text-fg">
+          {dueCount} {dueCount === 1 ? 'exercise is' : 'exercises are'} ready to review
+        </span>
+      </span>
+      <span className="launch-card-cta">Start review<span aria-hidden="true">→</span></span>
+    </button>
   );
 };
 

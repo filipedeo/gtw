@@ -21,6 +21,11 @@ export type ExerciseProgress = {
   bestScore: number;
 };
 
+export type ImprovPracticeTotals = {
+  seconds: number;
+  rounds: number;
+};
+
 export type UserProgress = {
   totalExercisesCompleted: number;
   totalTimeSpent: number; // in seconds
@@ -28,6 +33,7 @@ export type UserProgress = {
   longestStreak: number;
   lastPracticeDate: Date | null;
   exerciseProgress: Record<string, ExerciseProgress>;
+  improvPractice?: Record<string, ImprovPracticeTotals>;
   weakAreas: string[];
   strongAreas: string[];
 };

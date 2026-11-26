@@ -1,5 +1,10 @@
 export type Instrument = 'guitar' | 'bass';
 
+export const INSTRUMENT_STRING_COUNTS = {
+  guitar: [6, 7, 8],
+  bass: [4, 5, 6],
+} as const satisfies Record<Instrument, readonly (4 | 5 | 6 | 7 | 8)[]>;
+
 export type NoteName = 'C' | 'C#' | 'D' | 'D#' | 'E' | 'F' | 'F#' | 'G' | 'G#' | 'A' | 'A#' | 'B';
 
 export type Note = {

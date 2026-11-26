@@ -1,3 +1,4 @@
+import { ignoresExerciseShortcut } from '../utils/exerciseShortcuts';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Exercise } from '../types/exercise';
 import { FretPosition, NOTE_NAMES, normalizeNoteName, areNotesEqual } from '../types/guitar';
@@ -17,10 +18,12 @@ interface NoteIdentificationExerciseProps {
 
 const NoteIdentificationExercise: React.FC<NoteIdentificationExerciseProps> = ({ exercise }) => {
   const { stringCount, tuning, setHighlightedPositions, setSecondaryHighlightedPositions, setMaskedPositions, setRootNote, clearHighlights } = useGuitarStore();
+  const [showFeedback, setShowFeedback] = useState(false);
   const { score, questionNumber, isActive, recordAnswer, scorePercentage } = useExercise({
     exerciseId: exercise.id,
     exerciseType: exercise.type,
     totalQuestions: 10,
+    showingFeedback: showFeedback,
   });
   
   const [currentPosition, setCurrentPosition] = useState<FretPosition | null>(null);
@@ -29,7 +32,6 @@ const NoteIdentificationExercise: React.FC<NoteIdentificationExerciseProps> = ({
   const [options, setOptions] = useState<string[]>([]);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
-  const [showFeedback, setShowFeedback] = useState(false);
   const [revealedPositions, setRevealedPositions] = useState<FretPosition[]>([]);
 
   // "Play it (mic)" play-along mode: listen to the user's guitar and accept a
@@ -52,6 +54,7 @@ const NoteIdentificationExercise: React.FC<NoteIdentificationExerciseProps> = ({
   // Keyboard shortcut handler for answer selection (1, 2, 3, 4 keys)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (ignoresExerciseShortcut(e)) return;
       if (!isActive || selectedAnswer !== null) return;
 
       const keyMap: { [key: string]: number } = {
@@ -140,18 +143,8 @@ const NoteIdentificationExercise: React.FC<NoteIdentificationExerciseProps> = ({
 
   // Generate first question when exercise starts (only on isActive transition)
   useEffect(() => {
-    if (isActive) {
-      generateQuestionRef.current();
-    } else {
-      clearHighlights();
-      setRevealedPositions([]);
-    }
-
-    return () => {
-      clearHighlights();
-      setRevealedPositions([]);
-    };
-  }, [isActive, clearHighlights]);
+    if (isActive) generateQuestionRef.current();
+  }, [isActive]);
 
   // Cancel pending timers and silence audio on unmount so notes don't ring
   // after navigation and next-question timers can't re-schedule audio.
@@ -161,9 +154,10 @@ const NoteIdentificationExercise: React.FC<NoteIdentificationExerciseProps> = ({
       isMountedRef.current = false;
       timeoutsRef.current.forEach(t => clearTimeout(t));
       timeoutsRef.current = [];
+      clearHighlights();
       stopAllNotes();
     };
-  }, []);
+  }, [clearHighlights]);
 
   const handlePlayAgain = () => {
     if (fullNote) {
@@ -206,12 +200,12 @@ const NoteIdentificationExercise: React.FC<NoteIdentificationExerciseProps> = ({
   // Open / close the mic when the play-along toggle flips. The hook releases
   // the AudioContext on unmount, so we only react to the user's intent here.
   useEffect(() => {
-    if (micMode === 'on') {
+    if (micMode === 'on' && isActive) {
       startMic();
     } else {
       stopMic();
     }
-  }, [micMode, startMic, stopMic]);
+  }, [micMode, isActive, startMic, stopMic]);
 
   // Treat a sustained, in-tune match of the hidden target note as a correct
   // pick. Each new pitch frame re-runs this effect; we count consecutive
@@ -236,7 +230,7 @@ const NoteIdentificationExercise: React.FC<NoteIdentificationExerciseProps> = ({
 
   // Mic play-along is only "live" when toggled on and the mic opened cleanly;
   // a denied mic falls back to the unchanged multiple-choice flow.
-  const micActive = micMode === 'on' && !micError;
+  const micActive = micMode === 'on' && isActive && !micError;
 
   return (
     <div className="space-y-6">

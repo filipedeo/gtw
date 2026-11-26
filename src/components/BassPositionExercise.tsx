@@ -11,6 +11,7 @@ import Fretboard from './Fretboard';
 import DisplayModeToggle from './DisplayModeToggle';
 import PracticeRating from './PracticeRating';
 import CollapsibleSection from './CollapsibleSection';
+import ExerciseControlGroup from './ExerciseControlGroup';
 import ScaleNotesDisplay from './ScaleNotesDisplay';
 
 interface BassPositionExerciseProps {
@@ -195,7 +196,7 @@ const BassPositionExercise: React.FC<BassPositionExerciseProps> = ({ exercise })
   return (
     <div className="space-y-6">
       {/* Mode / Scale Selection */}
-      <CollapsibleSection title="Mode / Pattern" defaultOpen={true}>
+      <ExerciseControlGroup label="Mode / Pattern">
         <div className="pt-1">
           <div className="flex flex-wrap gap-2">
             {MODES.map((mode, idx) => (
@@ -215,10 +216,10 @@ const BassPositionExercise: React.FC<BassPositionExerciseProps> = ({ exercise })
             ))}
           </div>
         </div>
-      </CollapsibleSection>
+      </ExerciseControlGroup>
 
       {/* Key Selection */}
-      <CollapsibleSection title="Key" defaultOpen={true}>
+      <ExerciseControlGroup label="Key">
         <div className="flex flex-wrap gap-1 pt-1">
           {KEYS.map((key) => (
             <button
@@ -236,7 +237,7 @@ const BassPositionExercise: React.FC<BassPositionExerciseProps> = ({ exercise })
             </button>
           ))}
         </div>
-      </CollapsibleSection>
+      </ExerciseControlGroup>
 
       {/* Scale Notes Display */}
       <ScaleNotesDisplay

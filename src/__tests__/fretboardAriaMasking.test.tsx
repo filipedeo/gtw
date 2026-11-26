@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
 import Fretboard from '../components/Fretboard';
 import { useGuitarStore } from '../stores/guitarStore';
 import { STANDARD_TUNINGS } from '../types/guitar';
@@ -39,6 +39,23 @@ describe('Fretboard aria-label masking (Note ID answer leak)', () => {
     expect(label).toContain('? on string 4, fret 2');
     // The actual answer must not leak.
     expect(label).not.toContain('E on string 4, fret 2');
+  });
+
+  it('hides the tuning label when the target is an open string until the answer is revealed', () => {
+    const openG = { string: 3, fret: 0 };
+    useGuitarStore.setState({ highlightedPositions: [openG], maskedPositions: [openG] });
+    render(<Fretboard interactive={false} />);
+    const drawnLabels = () => {
+      const { results } = vi.mocked(HTMLCanvasElement.prototype.getContext).mock;
+      const context = results[results.length - 1].value as CanvasRenderingContext2D;
+      return vi.mocked(context.fillText).mock.calls.map(([text]) => text);
+    };
+    expect(drawnLabels()).toContain('?');
+    expect(drawnLabels()).not.toContain('G');
+
+    act(() => useGuitarStore.setState({ maskedPositions: [] }));
+    expect(drawnLabels()).toContain('G');
+    expect(drawnLabels()).not.toContain('?');
   });
 
   it('reveals the note name once the position is locally revealed', () => {

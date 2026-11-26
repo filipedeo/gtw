@@ -13,6 +13,7 @@ import PracticeRating from './PracticeRating';
 import ActiveRecallPanel from './ActiveRecallPanel';
 import { useActiveRecall } from '../hooks/useActiveRecall';
 import CollapsibleSection from './CollapsibleSection';
+import ExerciseControlGroup from './ExerciseControlGroup';
 import ScaleNotesDisplay from './ScaleNotesDisplay';
 
 interface ModalPracticeExerciseProps {
@@ -131,7 +132,7 @@ const ModalPracticeExercise: React.FC<ModalPracticeExerciseProps> = ({ exercise 
   return (
     <div className="space-y-6">
       {/* Mode Selection */}
-      <CollapsibleSection title="Mode" defaultOpen={true}>
+      <ExerciseControlGroup label="Mode">
         <div className="space-y-2 pt-1">
           {MODE_CATEGORIES.map(cat => {
             const modesInCat = MODES.filter(m => m.category === cat.category);
@@ -161,10 +162,10 @@ const ModalPracticeExercise: React.FC<ModalPracticeExerciseProps> = ({ exercise 
             );
           })}
         </div>
-      </CollapsibleSection>
+      </ExerciseControlGroup>
 
       {/* Key Selection */}
-      <CollapsibleSection title="Key" defaultOpen={true}>
+      <ExerciseControlGroup label="Key">
         <div className="flex flex-wrap gap-1 pt-1">
           {keys.map((key) => (
             <button
@@ -182,7 +183,7 @@ const ModalPracticeExercise: React.FC<ModalPracticeExerciseProps> = ({ exercise 
             </button>
           ))}
         </div>
-      </CollapsibleSection>
+      </ExerciseControlGroup>
 
       {/* Scale Notes Display */}
       {currentModeInfo && (

@@ -1,3 +1,4 @@
+import { ignoresExerciseShortcut } from '../utils/exerciseShortcuts';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Exercise } from '../types/exercise';
 import { useExercise } from '../hooks/useExercise';
@@ -31,19 +32,21 @@ const SCALE_DEGREES = ['1', '2', '3', '4', '5', '6', '7'];
 type ExerciseMode = 'chord-basic' | 'chord-seventh' | 'scale-degree';
 
 const EarTrainingExercise: React.FC<EarTrainingExerciseProps> = ({ exercise }) => {
+  const [showFeedback, setShowFeedback] = useState(false);
   const { score, questionNumber, isActive, recordAnswer, scorePercentage } = useExercise({
     exerciseId: exercise.id,
     exerciseType: exercise.type,
     totalQuestions: 10,
+    showingFeedback: showFeedback,
   });
   
-  const [mode, setMode] = useState<ExerciseMode>('chord-basic');
+  const mode: ExerciseMode = exercise.id === 'ear-2' ? 'chord-seventh'
+    : exercise.id === 'ear-3' ? 'scale-degree' : 'chord-basic';
   const [currentKey, setCurrentKey] = useState('C');
   const [correctAnswer, setCorrectAnswer] = useState<string>('');
   const [options, setOptions] = useState<string[]>([]);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
-  const [showFeedback, setShowFeedback] = useState(false);
   const [currentChordNotes, setCurrentChordNotes] = useState<string[]>([]);
   const [currentScaleNote, setCurrentScaleNote] = useState<string>('');
 
@@ -59,6 +62,7 @@ const EarTrainingExercise: React.FC<EarTrainingExerciseProps> = ({ exercise }) =
   // Keyboard shortcut handler for answer selection (1, 2, 3, 4, etc. keys)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (ignoresExerciseShortcut(e)) return;
       if (!isActive || selectedAnswer !== null) return;
 
       const keyMap: { [key: string]: number } = {
@@ -83,13 +87,6 @@ const EarTrainingExercise: React.FC<EarTrainingExerciseProps> = ({ exercise }) =
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isActive, selectedAnswer, options]);
-
-  // Determine mode based on exercise
-  useEffect(() => {
-    if (exercise.id.includes('ear-1')) setMode('chord-basic');
-    else if (exercise.id.includes('ear-2')) setMode('chord-seventh');
-    else if (exercise.id.includes('ear-3')) setMode('scale-degree');
-  }, [exercise.id]);
 
   const generateChordNotes = useCallback((rootNote: string, intervals: number[]): string[] => {
     const rootName = rootNote.replace(/\d/, '');

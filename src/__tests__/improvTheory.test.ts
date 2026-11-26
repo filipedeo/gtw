@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildImprovPlan, IMPROV_KEYS, IMPROV_TUNING } from '../lib/improvTheory';
 import { IMPROV_PRESETS } from '../data/improvPresets';
+import { MOTIFS } from '../data/improvMaterial';
 import type { ImprovPlan, ImprovSettings, ImprovShape } from '../types/improv';
 
 const settings: ImprovSettings = {
@@ -206,9 +207,9 @@ describe('improv theory', () => {
             for (let bar = 0; bar < 2; bar++) {
               const frame = plan.frames[bar * 16];
               const path = frame.path;
-              const next = plan.shapes[frame.nextShape - 1];
+              const next = plan.bars[(bar + 1) % plan.bars.length].guide;
               expect(path.length).toBeGreaterThanOrEqual(2);
-              expect(plan.shapes[frame.shape - 1].positions.some(p => samePosition(p, path[0]))).toBe(true);
+              expect(plan.bars[bar].guide.positions.some(p => samePosition(p, path[0]))).toBe(true);
               const end = path[path.length - 1];
               expect(next.positions.some(p => samePosition(p, end))).toBe(true);
               expect(path.every(p => p.string === path[0].string && p.fret >= 0 && p.fret <= 22)).toBe(true);
@@ -344,6 +345,119 @@ describe('improv theory', () => {
     const plan = buildImprovPlan({ ...settings, drill: 'extensions' });
     expect(plan.frames[16].prompt).toContain('G: try 9 A or 13 E');
     expect(plan.frames[48].prompt).toContain('Em: try 11 A or b13 C');
+  });
+
+  it('schedules two different chord tones on beats 1 and 3 inside the named string pair', () => {
+    for (const [key] of keys) {
+      const plan = buildImprovPlan({
+        ...settings, key, drill: 'target-ladder', targetStage: 'two', harmony: 'dominant', stringBand: 'upper',
+      });
+      for (const [index, bar] of plan.bars.entries()) {
+        if (bar.cue !== 'target') continue;
+        expect(bar.landings.map(landing => landing.tick)).toEqual([0, 8]);
+        const [first, second] = bar.landings;
+        expect(first.note).toBeDefined();
+        expect(second.note).toBeDefined();
+        expect(pc(first.note!.midi)).not.toBe(pc(second.note!.midi));
+        for (const { tick, note } of bar.landings) {
+          expect([2, 3]).toContain(note!.string);
+          expect(bar.chord.midi.map(pc)).toContain(pc(note!.midi));
+          const frame = plan.frames[index * 16 + tick];
+          expect(frame.activeNote).toEqual(note);
+          expect(frame.notes).toHaveLength(0);
+        }
+      }
+    }
+  });
+
+  it('keeps timing but removes the prescribed pitch from choice and by-ear practice', () => {
+    for (const targetStage of ['choice', 'ear'] as const) {
+      const plan = buildImprovPlan({ ...settings, drill: 'target-ladder', targetStage, harmony: 'mediant' });
+      const targetIndex = plan.bars.findIndex(bar => bar.cue === 'target');
+      const bar = plan.bars[targetIndex];
+      expect(bar.landings).toEqual([{ tick: 0 }]);
+      expect(plan.frames[targetIndex * 16].activeNote).toBeUndefined();
+      if (targetStage === 'ear') {
+        expect(plan.frames.every(frame =>
+          frame.notes.length === 0 && frame.path.length === 0 && frame.marks.every(mark => mark.kind === 'scale'),
+        )).toBe(true);
+      } else {
+        const pitches = plan.frames[targetIndex * 16].marks.filter(mark => mark.kind === 'chord').map(mark => pc(mark.midi));
+        expect(new Set(pitches).size).toBeGreaterThan(1);
+        expect(pitches.every(pitch => bar.chord.midi.map(pc).includes(pitch))).toBe(true);
+      }
+    }
+  });
+
+  it('connects shape 1 down to shape 5 in the adjacent register', () => {
+    const plan = buildImprovPlan({
+      ...settings, key: 'E', drill: 'shape-switch', shape: 1, variation: 'down',
+    });
+    const [from, to] = plan.bars;
+    expect([from.shape, to.shape]).toEqual([1, 5]);
+    expect(from.guide.minFret - to.guide.minFret).toBeGreaterThan(0);
+    expect(from.guide.minFret - to.guide.minFret).toBeLessThanOrEqual(5);
+  });
+
+  it('keeps landing beats when a multi-bar phrase runs over chord changes', () => {
+    const plan = buildImprovPlan({ ...settings, drill: 'target-ladder', targetStage: 'two', phrasing: 'pickup' });
+    expect(new Set(plan.bars.slice(0, 4).map(bar => bar.cells.join(' '))).size).toBeGreaterThan(2);
+    expect(plan.bars.some(bar => bar.rhythm.some(event => event.tied))).toBe(true);
+    for (const bar of plan.bars.filter(bar => bar.cue === 'target')) {
+      expect(bar.landings.map(landing => landing.tick)).toEqual([0, 8]);
+      expect(bar.rhythm.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('rotates named pairs without putting a landing on an excluded string', () => {
+    const plan = buildImprovPlan({ ...settings, drill: 'target-ladder', targetStage: 'two', stringBand: 'rotate' });
+    const pairs = new Set(plan.bars.map(bar => [...bar.strings].sort().join()));
+    expect(pairs).toEqual(new Set(['5,6', '3,4', '2,3', '1,2']));
+    for (const bar of plan.bars.filter(bar => bar.cue === 'target')) {
+      expect(bar.landings).toHaveLength(2);
+      for (const { note } of bar.landings) expect(bar.strings).toContain(note?.string);
+    }
+  });
+
+  it('keeps each beat-four motif at its written speed and resolves its silent answer over the next chord', () => {
+    for (const rhythm of ['written', 'syncopated'] as const) {
+      const phrases = new Set<string>();
+      for (const motif of ['turn', 'rake', 'answer'] as const) {
+        const plan = buildImprovPlan({
+          ...settings, drill: 'lick', variation: 'resolve', motif, motifBeat: 4, motifRhythm: rhythm,
+        });
+        expect(plan.bars.slice(0, 4).map(bar => bar.cue)).toEqual(['listen', 'listen', 'answer', 'answer']);
+        const notes = plan.frames.slice(0, 32).flatMap((frame, tick) => frame.notes.map(note => ({ tick, ...note })));
+        expect(notes.map(note => [note.tick, note.length])).toEqual(
+          MOTIFS[motif].rhythm[rhythm].map(note => [12 + note.tick, note.duration]),
+        );
+        const tab = plan.bars.slice(0, 2).flatMap((bar, i) =>
+          bar.tab.filter(event => !event.tied).map(event => [i * 16 + event.tick, event.position.midi]),
+        );
+        expect(notes.map(note => [note.tick, note.midi])).toEqual(tab);
+        phrases.add(JSON.stringify(tab));
+        expect(plan.bars[2].tab[0]?.tick).toBe(12);
+        const resolution = plan.bars[3];
+        const last = resolution.tab[resolution.tab.length - 1];
+        expect(resolution.landings).toEqual([{ tick: last.tick, note: last.position }]);
+        expect(resolution.chord.midi.map(pc)).toContain(pc(last.position.midi));
+        expect(plan.frames.slice(32, 64).every(frame => frame.notes.length === 0)).toBe(true);
+      }
+      expect(phrases.size).toBe(3);
+    }
+  });
+
+  it('holds each two-bar motif in one box and transfers its answer to the adjacent box', () => {
+    const plan = buildImprovPlan({
+      ...settings, drill: 'lick', variation: 'transfer', shape: 5, motif: 'turn', motifBeat: 4,
+    });
+    const [first, continuation, answer, answerContinuation] = plan.bars;
+    expect(first.guide).toEqual(continuation.guide);
+    expect(answer.guide).toEqual(answerContinuation.guide);
+    expect([first.shape, answer.shape]).toEqual([5, 1]);
+    const attacks = (bars: typeof plan.bars) => bars.flatMap((bar, index) => bar.tab.filter(event => !event.tied)
+      .map(event => [16 * index + event.tick, pc(event.position.midi)]));
+    expect(attacks(plan.bars.slice(2, 4))).toEqual(attacks(plan.bars.slice(0, 2)));
   });
 
   it('builds every catalog preset in every key with playable frames and no answer audio', () => {

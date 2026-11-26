@@ -6,8 +6,8 @@ import { getExercises, formatTypeLabel } from '../api/exercises';
 import { useSwipe } from '../hooks/useSwipe';
 import LoadingSpinner from './LoadingSpinner';
 import ErrorBoundary from './ErrorBoundary';
-import { Chip } from './ui';
-import { WrenchIcon, ChevronDownIcon, ChevronRightIcon } from './icons';
+import { Button, Chip } from './ui';
+import { WrenchIcon, VolumeIcon, XIcon } from './icons';
 
 // Lazy load exercise components for code splitting
 const NoteIdentificationExercise = lazy(() => import('./NoteIdentificationExercise'));
@@ -35,6 +35,9 @@ const ExerciseContainer: React.FC = () => {
   const {
     exercises,
     currentExercise,
+    isActive,
+    sessionResults,
+    startExercise,
     setExercises,
     setCurrentExercise,
     selectedCategory,
@@ -42,11 +45,22 @@ const ExerciseContainer: React.FC = () => {
   } = useExerciseStore();
 
   const { instrument, stringCount, tuning } = useGuitarStore();
-  const [showInstructions, setShowInstructions] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const exerciseHeadingRef = useRef<HTMLHeadingElement>(null);
+  const resultRef = useRef<HTMLElement>(null);
   const inStudio = currentExercise?.type === 'improv-studio';
+  // Rhythm owns its round results. Quiz sessions share the result from useExercise.
+  const lastResult = sessionResults[sessionResults.length - 1];
+  const result = !isActive && currentExercise?.type !== 'rhythm' && lastResult?.exerciseId === currentExercise?.id
+    ? lastResult : undefined;
+
+  useEffect(() => {
+    if (result) resultRef.current?.focus();
+  }, [result]);
+
+  const focusExerciseHeading = () => requestAnimationFrame(() => exerciseHeadingRef.current?.focus());
 
   // Filter exercises by instrument first, then derive categories from that
   const instrumentExercises = useMemo(() =>
@@ -310,17 +324,17 @@ const ExerciseContainer: React.FC = () => {
           <button
             onClick={goToPreviousFiltered}
             disabled={filteredIndex <= 0}
-            className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn-secondary whitespace-nowrap max-sm:px-3 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             ← Prev
           </button>
-          <span className="text-sm px-4 text-fg-muted tabular-nums">
+          <span className="text-sm px-2 sm:px-4 whitespace-nowrap text-fg-muted tabular-nums">
             {filteredExercises.length > 0 ? filteredIndex + 1 : 0} / {filteredExercises.length}
           </span>
           <button
             onClick={goToNextFiltered}
             disabled={filteredIndex >= filteredExercises.length - 1}
-            className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn-secondary whitespace-nowrap max-sm:px-3 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Next →
           </button>
@@ -342,53 +356,33 @@ const ExerciseContainer: React.FC = () => {
 
       {/* Current Exercise Header */}
       {currentExercise && (
-        <div className="mb-6">
-          <div className="flex items-start justify-between">
-            <div>
-              <h2 className="text-xl font-bold text-fg-strong">
-                {currentExercise.title}
-              </h2>
-              <p className="mt-1 text-fg">
-                {currentExercise.description}
-              </p>
-            </div>
-            <div className="flex gap-2 ml-4">
-              {[1, 2, 3, 4, 5].map(level => (
-                <span
-                  key={level}
-                  className={`w-2 h-2 rounded-full ${level <= currentExercise.difficulty ? 'bg-accent' : 'bg-surface-sunken'}`}
-                />
-              ))}
-            </div>
+        <header className="mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h2 ref={exerciseHeadingRef} tabIndex={-1} className="text-xl font-bold text-fg-strong">
+              {currentExercise.title}
+            </h2>
+            {currentExercise.instructions.length > 0 && (
+              <Button variant="secondary" aria-haspopup="dialog" popoverTarget="practice-exercise-instructions">Instructions</Button>
+            )}
           </div>
-
-          {/* Instructions (collapsible) */}
-          {currentExercise.instructions && currentExercise.instructions.length > 0 && (
-            <div className="mt-4">
-              <button
-                onClick={() => setShowInstructions(!showInstructions)}
-                aria-expanded={showInstructions}
-                aria-controls={showInstructions ? 'practice-exercise-instructions' : undefined}
-                className="flex items-center gap-2 text-sm font-medium min-h-[var(--target-min)] text-accent"
-              >
-                <span>{showInstructions ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}</span>
-                <span>Instructions</span>
-              </button>
-              
-              {showInstructions && (
-                <div id="practice-exercise-instructions"
-                  className="mt-2 p-4 rounded-lg animate-fade-in bg-accent-subtle"
-                >
-                  <ul className="list-disc list-inside text-sm space-y-1 text-fg max-w-[66ch]">
-                    {currentExercise.instructions.map((instruction, idx) => (
-                      <li key={idx}>{instruction}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
+          <p className="mt-1 text-fg">{currentExercise.description}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted">
+            <span>{formatTypeLabel(currentExercise.type)}</span>
+            <span>Difficulty {currentExercise.difficulty}/5</span>
+            {currentExercise.audioRequired && <span className="inline-flex items-center gap-1"><VolumeIcon size={14} /> Audio</span>}
+          </div>
+          {currentExercise.instructions.length > 0 && (
+            <section key={currentExercise.id} id="practice-exercise-instructions" className="exercise-guide"
+              popover="auto" role="dialog" aria-labelledby="practice-exercise-instructions-title">
+              <header>
+                <h3 id="practice-exercise-instructions-title">Instructions: {currentExercise.title}</h3>
+                <Button variant="ghost" iconOnly aria-label="Close instructions"
+                  popoverTarget="practice-exercise-instructions" popoverTargetAction="hide"><XIcon size={18} /></Button>
+              </header>
+              <ol>{currentExercise.instructions.map((instruction, idx) => <li key={idx}>{instruction}</li>)}</ol>
+            </section>
           )}
-        </div>
+        </header>
       )}
 
       {/* Exercise Content */}
@@ -408,6 +402,22 @@ const ExerciseContainer: React.FC = () => {
           </Suspense>
         </ErrorBoundary>
       </div>
+
+      {result && (
+        <section ref={resultRef} className="mt-6 rounded-lg border border-line bg-surface-sunken p-4"
+          aria-labelledby="quiz-result-heading" tabIndex={-1}>
+          <h3 id="quiz-result-heading" className="text-lg font-semibold text-fg-strong">Round complete</h3>
+          <p className="mt-1 text-sm text-fg">
+            {Math.round(result.score * result.attempts)} of {result.attempts} correct · {Math.round(result.score * 100)}%
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button variant="primary" onClick={() => { startExercise(); focusExerciseHeading(); }}>Practice again</Button>
+            {filteredIndex < filteredExercises.length - 1 && (
+              <Button variant="secondary" onClick={() => { goToNextFiltered(); focusExerciseHeading(); }}>Next exercise</Button>
+            )}
+          </div>
+        </section>
+      )}
 
     </div>
   );

@@ -1,3 +1,4 @@
+import { ignoresExerciseShortcut } from '../utils/exerciseShortcuts';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Exercise } from '../types/exercise';
 import { useExercise } from '../hooks/useExercise';
@@ -21,10 +22,12 @@ interface AdvancedEarTrainingExerciseProps {
 const TOTAL_QUESTIONS = 10;
 
 const AdvancedEarTrainingExercise: React.FC<AdvancedEarTrainingExerciseProps> = ({ exercise }) => {
+  const [showFeedback, setShowFeedback] = useState(false);
   const { score, questionNumber, isActive, recordAnswer, scorePercentage } = useExercise({
     exerciseId: exercise.id,
     exerciseType: exercise.type,
     totalQuestions: TOTAL_QUESTIONS,
+    showingFeedback: showFeedback,
   });
   const [challengeEnabled, setChallengeEnabled] = useState(false);
   const challenge = useChallengeMode({ exerciseId: exercise.id });
@@ -40,7 +43,6 @@ const AdvancedEarTrainingExercise: React.FC<AdvancedEarTrainingExerciseProps> = 
   const [question, setQuestion] = useState<AdvancedEarQuestion | null>(null);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
-  const [showFeedback, setShowFeedback] = useState(false);
 
   const handleAnswerRef = useRef<(answer: string) => void>(() => {});
 
@@ -150,6 +152,7 @@ const AdvancedEarTrainingExercise: React.FC<AdvancedEarTrainingExerciseProps> = 
   // Keyboard 1-N shortcuts.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (ignoresExerciseShortcut(e)) return;
       if (!isActive || selectedAnswer !== null || !question) return;
       const idx = Number(e.key) - 1;
       if (!Number.isNaN(idx) && idx >= 0 && idx < question.options.length) {

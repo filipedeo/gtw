@@ -1,0 +1,86 @@
+/* Rhythm and tab notation (ImprovNotation.tsx). Ink follows the theme text colour.
+   A parent can recolour it with --notation-ink, --notation-muted, --notation-line,
+   --notation-active and --notation-active-bg. */
+
+.improv-notation {
+  min-width: 0;
+  margin: 0;
+  color: var(--notation-ink, var(--text-strong, #0f172a));
+}
+
+.improv-notation figcaption {
+  margin: 0 0 2px;
+  overflow: hidden;
+  color: var(--notation-muted, var(--text-muted, #64748b));
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .04em;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.improv-notation-canvas { width: 100%; min-width: 0; }
+.improv-notation-svg { display: block; max-width: 100%; }
+
+.improv-notation-staff,
+.improv-notation-line,
+.improv-notation-barline {
+  fill: none;
+  stroke: var(--notation-line, color-mix(in srgb, var(--text-muted, #64748b) 72%, transparent));
+  stroke-width: 1;
+}
+.improv-notation-barline { stroke-width: 1.2; }
+
+.improv-notation-head,
+.improv-notation-flag,
+.improv-notation-beam,
+.improv-notation-dot,
+.improv-notation-rest { fill: currentColor; }
+.improv-notation-head.is-open { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.improv-notation-stem { stroke: currentColor; stroke-width: 1.2; }
+.improv-notation-rest-stroke { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.improv-notation-rest-stroke.is-quarter { stroke-width: 1.9; }
+.improv-notation-tie,
+.improv-notation-slur { fill: currentColor; stroke: currentColor; stroke-width: .4; }
+.improv-notation-slide { stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }
+.improv-notation-rail { stroke: currentColor; stroke-opacity: .3; stroke-width: 3; stroke-linecap: round; }
+
+.improv-notation-count,
+.improv-notation-free,
+.improv-notation-string,
+.improv-notation-fret,
+.improv-notation-mark { text-anchor: middle; dominant-baseline: central; }
+.improv-notation-count { fill: var(--notation-muted, var(--text-muted, #64748b)); font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.improv-notation-free { fill: var(--notation-muted, var(--text-muted, #64748b)); font-size: 11px; font-style: italic; }
+.improv-notation-string { fill: var(--notation-muted, var(--text-muted, #64748b)); font-size: 9px; font-weight: 700; }
+.improv-notation-fret { fill: currentColor; font-family: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 11px; font-weight: 650; }
+.improv-notation-mark { fill: var(--notation-muted, var(--text-muted, #64748b)); font-size: 9.5px; font-style: italic; font-weight: 700; }
+
+/* The sounding value: colour and fill only, so nothing moves. */
+.improv-notation-hit { fill: transparent; stroke: transparent; }
+.improv-notation-hit.is-active,
+.is-active > .improv-notation-hit {
+  fill: var(--notation-active-bg, var(--accent-subtle-bg, #eff6ff));
+  stroke: color-mix(in srgb, var(--notation-active, var(--accent, #2563eb)) 45%, transparent);
+}
+.improv-notation-glyph.is-active,
+.improv-notation-note.is-active,
+.improv-notation-slur.is-active,
+.improv-notation-slide.is-active { color: var(--notation-active, var(--accent, #2563eb)); }
+.improv-notation-rail.is-active { stroke: var(--notation-active, var(--accent, #2563eb)); stroke-opacity: .85; }
+.improv-notation-count.is-active,
+.improv-notation-mark.is-active { fill: var(--notation-active, var(--accent, #2563eb)); font-weight: 800; }
+
+@media (forced-colors: active) {
+  .improv-notation-glyph.is-active,
+  .improv-notation-note.is-active,
+  .improv-notation-slur.is-active,
+  .improv-notation-slide.is-active { color: Highlight; }
+  .improv-notation-rail.is-active { stroke: Highlight; }
+  .improv-notation-count.is-active,
+  .improv-notation-mark.is-active { fill: Highlight; }
+  .improv-notation-hit.is-active,
+  .is-active > .improv-notation-hit { fill: Canvas; stroke: Highlight; }
+}

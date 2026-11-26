@@ -6,6 +6,8 @@ interface UseExerciseOptions {
   exerciseId: string;
   exerciseType?: string;
   totalQuestions?: number;
+  /** True while the caller shows feedback for the answer just recorded. */
+  showingFeedback?: boolean;
   onComplete?: (score: number) => void;
 }
 
@@ -28,7 +30,13 @@ interface UseExerciseReturn {
 const DEFAULT_TOTAL_QUESTIONS = 10;
 
 export function useExercise(options: UseExerciseOptions): UseExerciseReturn {
-  const { exerciseId, exerciseType, totalQuestions = DEFAULT_TOTAL_QUESTIONS, onComplete } = options;
+  const {
+    exerciseId,
+    exerciseType,
+    totalQuestions = DEFAULT_TOTAL_QUESTIONS,
+    showingFeedback = false,
+    onComplete,
+  } = options;
 
   // Store hooks
   const { isActive, recordAttempt, endExercise, startTime } = useExerciseStore();
@@ -133,7 +141,8 @@ export function useExercise(options: UseExerciseOptions): UseExerciseReturn {
   // Computed values
   const scorePercentage = score.total > 0 ? Math.round((score.correct / score.total) * 100) : 0;
   const questionsRemaining = totalQuestions - score.total;
-  const questionNumber = Math.min(score.total + 1, totalQuestions);
+  // Feedback belongs to the answer already counted, so keep its number until the next question.
+  const questionNumber = Math.min(showingFeedback && score.total > 0 ? score.total : score.total + 1, totalQuestions);
 
   return {
     // State

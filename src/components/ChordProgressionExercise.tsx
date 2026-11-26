@@ -1,3 +1,4 @@
+import { ignoresExerciseShortcut } from '../utils/exerciseShortcuts';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Exercise } from '../types/exercise';
 import { useExercise } from '../hooks/useExercise';
@@ -65,10 +66,12 @@ function formatProgression(numerals: string[]): string {
 }
 
 const ChordProgressionExercise: React.FC<ChordProgressionExerciseProps> = ({ exercise }) => {
+  const [showFeedback, setShowFeedback] = useState(false);
   const { score, questionNumber, isActive, recordAnswer, scorePercentage } = useExercise({
     exerciseId: exercise.id,
     exerciseType: exercise.type,
     totalQuestions: 10,
+    showingFeedback: showFeedback,
   });
 
   const [currentKey, setCurrentKey] = useState('C');
@@ -76,7 +79,6 @@ const ChordProgressionExercise: React.FC<ChordProgressionExerciseProps> = ({ exe
   const [options, setOptions] = useState<string[]>([]);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
-  const [showFeedback, setShowFeedback] = useState(false);
   const [audioChords, setAudioChords] = useState<Array<{ bass: string; notes: string[] }>>([]);
   const [correctProgression, setCorrectProgression] = useState<Progression | null>(null);
 
@@ -96,6 +98,7 @@ const ChordProgressionExercise: React.FC<ChordProgressionExerciseProps> = ({ exe
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (ignoresExerciseShortcut(e)) return;
       if (!isActive || selectedAnswer !== null) return;
 
       const keyMap: { [key: string]: number } = { '1': 0, '2': 1, '3': 2, '4': 3 };

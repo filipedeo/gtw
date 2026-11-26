@@ -214,6 +214,21 @@ describe('progressStore', () => {
       expect(state.spacedRepetition.items['ex-1']).toBeDefined();
     });
 
+    it('backs up Studio play time and loops without counting them as scored exercises', () => {
+      const store = useProgressStore.getState();
+      store.recordImprovPractice('improv-target-ladder', { seconds: 42, rounds: 1 });
+      store.recordImprovPractice('improv-target-ladder', { seconds: 18, rounds: 0 });
+      const backup = store.exportData();
+
+      store.resetProgress();
+      expect(useProgressStore.getState().progress.improvPractice).toBeUndefined();
+      expect(store.importData(backup).ok).toBe(true);
+      const { progress } = useProgressStore.getState();
+      expect(progress.improvPractice?.['improv-target-ladder']).toEqual({ seconds: 60, rounds: 1 });
+      expect(progress.totalExercisesCompleted).toBe(0);
+      expect(progress.totalTimeSpent).toBe(0);
+    });
+
     it('replaces (not merges) current progress on import', () => {
       useProgressStore.getState().recordExerciseCompletion('ex-1', 0.9, 30);
       const json = useProgressStore.getState().exportData();

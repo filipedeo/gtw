@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useId, useRef, useCallback } from 'react';
 import { PlayIcon, PauseIcon } from './icons';
+import { Button } from './ui';
 
 interface PracticeTimerProps {
   targetMinutes?: number;
@@ -13,6 +14,35 @@ const PracticeTimer: React.FC<PracticeTimerProps> = React.memo(({ targetMinutes:
   const [targetMinutes, setTargetMinutes] = useState<number | null>(initialTarget ?? null);
   const [showTargetPicker, setShowTargetPicker] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const timerRef = useRef<HTMLButtonElement>(null);
+  const targetButtonRef = useRef<HTMLButtonElement>(null);
+  const targetPickerId = useId();
+
+  useEffect(() => {
+    if (!showTargetPicker) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !containerRef.current?.contains(event.target)) setShowTargetPicker(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      setShowTargetPicker(false);
+      targetButtonRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showTargetPicker]);
+
+  const selectTarget = (minutes: number | null) => {
+    setTargetMinutes(minutes);
+    setShowTargetPicker(false);
+    targetButtonRef.current?.focus();
+  };
 
   const startTimer = useCallback(() => {
     setIsRunning(true);
@@ -72,9 +102,11 @@ const PracticeTimer: React.FC<PracticeTimerProps> = React.memo(({ targetMinutes:
   };
 
   return (
-    <div className="flex items-center gap-2 relative">
+    <div ref={containerRef} className="flex items-center gap-2 relative" onBlur={event => {
+      if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setShowTargetPicker(false);
+    }}>
       {/* Timer display */}
-      <div
+      <button type="button" ref={timerRef}
         className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-sm font-mono cursor-pointer transition-all min-w-[44px] min-h-[44px]"
         style={{
           backgroundColor: targetReached
@@ -87,8 +119,7 @@ const PracticeTimer: React.FC<PracticeTimerProps> = React.memo(({ targetMinutes:
         }}
         onClick={toggleTimer}
         title={isRunning ? 'Pause timer' : 'Start timer'}
-        role="button"
-        aria-label={`Practice timer: ${formatTime(elapsedSeconds)}${targetMinutes ? ` of ${targetMinutes} minutes` : ''}. ${isRunning ? 'Click to pause' : 'Click to start'}`}
+        aria-label={`Practice timer: ${formatTime(elapsedSeconds)}${targetMinutes ? ` of ${targetMinutes} minutes` : ''}. ${isRunning ? 'Pause timer' : 'Start timer'}`}
       >
         {/* Play/Pause icon */}
         {isRunning ? <PauseIcon size={14} /> : <PlayIcon size={14} />}
@@ -107,7 +138,7 @@ const PracticeTimer: React.FC<PracticeTimerProps> = React.memo(({ targetMinutes:
             / {targetMinutes}m
           </span>
         )}
-      </div>
+      </button>
 
       {/* Progress bar (only when target is set) */}
       {targetMinutes && isRunning && (
@@ -118,7 +149,7 @@ const PracticeTimer: React.FC<PracticeTimerProps> = React.memo(({ targetMinutes:
             backgroundColor: targetReached ? 'var(--success)' : 'var(--accent)',
           }}
           role="progressbar"
-          aria-valuenow={elapsedSeconds}
+          aria-valuenow={Math.min(elapsedSeconds, targetSeconds ?? 0)}
           aria-valuemin={0}
           aria-valuemax={targetSeconds ?? 0}
           aria-label="Timer progress"
@@ -126,45 +157,25 @@ const PracticeTimer: React.FC<PracticeTimerProps> = React.memo(({ targetMinutes:
       )}
 
       {/* Target time picker button */}
-      <button
-        className="text-xs px-2 py-1.5 rounded transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-        style={{
-          backgroundColor: 'var(--surface-sunken)',
-          color: 'var(--text-muted)',
-        }}
-        onClick={() => setShowTargetPicker(!showTargetPicker)}
+      <Button ref={targetButtonRef} variant="secondary" className="min-w-[44px] px-2 text-xs"
+        onClick={() => setShowTargetPicker(current => !current)}
         title="Set target time"
         aria-label="Set target practice time"
         aria-expanded={showTargetPicker}
+        aria-controls={showTargetPicker ? targetPickerId : undefined}
       >
         {targetMinutes ? `${targetMinutes}m` : 'Set'}
-      </button>
-
-      {/* Reset button */}
-      {elapsedSeconds > 0 && (
-        <button
-          className="text-xs px-2 py-1.5 rounded transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-          style={{
-            backgroundColor: 'var(--bg-tertiary)',
-            color: 'var(--text-muted)',
-          }}
-          onClick={resetTimer}
-          title="Reset timer"
-          aria-label="Reset practice timer"
-        >
-          Reset
-        </button>
-      )}
+      </Button>
 
       {/* Target picker dropdown */}
       {showTargetPicker && (
-        <div
+        <div id={targetPickerId}
           className="absolute top-full right-0 mt-1 p-2 rounded-lg shadow-lg z-50"
           style={{
             backgroundColor: 'var(--bg-primary)',
             border: '1px solid var(--border-color)',
           }}
-          role="menu"
+          role="group"
           aria-label="Target time options"
         >
           <p className="text-xs mb-1.5 px-1" style={{ color: 'var(--text-muted)' }}>
@@ -172,38 +183,48 @@ const PracticeTimer: React.FC<PracticeTimerProps> = React.memo(({ targetMinutes:
           </p>
           <div className="flex flex-col gap-1">
             {TARGET_PRESETS.map((mins) => (
-              <button
+              <button type="button"
                 key={mins}
                 className="text-xs px-3 py-2 rounded text-left transition-colors min-h-[44px] flex items-center"
                 style={{
                   backgroundColor: targetMinutes === mins ? 'var(--accent-primary)' : 'transparent',
                   color: targetMinutes === mins ? 'white' : 'var(--text-secondary)',
                 }}
-                onClick={() => {
-                  setTargetMinutes(mins);
-                  setShowTargetPicker(false);
-                }}
-                role="menuitem"
+                onClick={() => selectTarget(mins)}
+                aria-pressed={targetMinutes === mins}
               >
                 {mins} min
               </button>
             ))}
-            <button
+            <button type="button"
               className="text-xs px-3 py-2 rounded text-left transition-colors min-h-[44px] flex items-center"
               style={{
                 backgroundColor: targetMinutes === null ? 'var(--accent-primary)' : 'transparent',
                 color: targetMinutes === null ? 'white' : 'var(--text-muted)',
               }}
-              onClick={() => {
-                setTargetMinutes(null);
-                setShowTargetPicker(false);
-              }}
-              role="menuitem"
+              onClick={() => selectTarget(null)}
+              aria-pressed={targetMinutes === null}
             >
               No target
             </button>
           </div>
         </div>
+      )}
+
+      {/* Reset button */}
+      {elapsedSeconds > 0 && (
+        <button type="button"
+          className="text-xs px-2 py-1.5 rounded transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+          style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-muted)' }}
+          onClick={() => {
+            resetTimer();
+            timerRef.current?.focus();
+          }}
+          title="Reset timer"
+          aria-label="Reset practice timer"
+        >
+          Reset
+        </button>
       )}
     </div>
   );

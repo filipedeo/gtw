@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
+import React, { useRef, useEffect, useCallback, useState, useMemo, useId } from 'react';
 import { useGuitarStore } from '../stores/guitarStore';
 import { useAudioStore } from '../stores/audioStore';
 import { useThemeStore } from '../stores/themeStore';
@@ -16,6 +16,7 @@ interface FretboardProps {
   interactive?: boolean;
   hideNoteNames?: boolean; // For exercises where we don't want to show the note
   revealedPositions?: FretPosition[]; // Positions where note names should be shown
+  chordNoteSpellings?: readonly string[]; // Chroma-indexed names for the current chord's tones.
 }
 
 
@@ -23,7 +24,8 @@ const Fretboard: React.FC<FretboardProps> = ({
   onNoteClick, 
   interactive = true,
   hideNoteNames = false,
-  revealedPositions = []
+  revealedPositions = [],
+  chordNoteSpellings,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -31,6 +33,8 @@ const Fretboard: React.FC<FretboardProps> = ({
   const [containerWidth, setContainerWidth] = useState(1200);
   const [clickedPosition, setClickedPosition] = useState<FretPosition | null>(null);
   const [hoverPosition, setHoverPosition] = useState<FretPosition | null>(null);
+  const [keyboardPosition, setKeyboardPosition] = useState<FretPosition | null>(null);
+  const keyboardHintId = useId();
   
   const {
     stringCount,
@@ -104,7 +108,7 @@ const Fretboard: React.FC<FretboardProps> = ({
   // otherwise the root's key-signature fallback. Shared by the visible canvas
   // labels and the screen-reader description so both announce the same names.
   const spellChromaForContext = (chroma: number, fallbackName: string): string =>
-    spellChromaCtx(spellingTable, rootNote, chroma, fallbackName);
+    chordNoteSpellings?.[chroma] ?? spellChromaCtx(spellingTable, rootNote, chroma, fallbackName);
 
   // Observe container width
   useEffect(() => {
@@ -234,8 +238,11 @@ const Fretboard: React.FC<FretboardProps> = ({
     for (let visualRow = 0; visualRow < stringCount; visualRow++) {
       const y = PADDING_Y + visualRow * STRING_SPACING;
       const stringIndex = visualRowToStringIndex(visualRow);
-      const noteName = tuning.notes[stringIndex] || '';
-      ctx.fillText(noteName.replace(/\d/, ''), PADDING_X - 10, y);
+      const open = { string: stringIndex, fret: 0 };
+      if (!isPositionMasked(open) || isPositionRevealed(open)) {
+        const noteName = tuning.notes[stringIndex] || '';
+        ctx.fillText(noteName.replace(/\d/, ''), PADDING_X - 10, y);
+      }
     }
     
     // Helper to check if a position is currently hovered
@@ -255,7 +262,7 @@ const Fretboard: React.FC<FretboardProps> = ({
       // Skip if already drawn as primary highlight
       if (!highlightedPositions.some(p => p.string === pos.string && p.fret === pos.fret)) {
         const shouldShowName = (!hideNoteNames && !isPositionMasked(pos)) || isPositionRevealed(pos);
-        drawNote(ctx, pos, false, shouldShowName, false, true, isHovered(pos)); // isSecondary = true
+        drawNote(ctx, pos, false, shouldShowName, false, true, isHovered(pos));
       }
     });
 
@@ -270,13 +277,23 @@ const Fretboard: React.FC<FretboardProps> = ({
         for (let fret = startFret; fret <= endFret; fret++) {
           const pos = { string, fret };
           const isClickedPos = clickedPosition && clickedPosition.string === string && clickedPosition.fret === fret;
-          if (!highlightedPositions.some(p => p.string === string && p.fret === fret) && !isClickedPos) {
-            drawNote(ctx, pos, false, !hideNoteNames, false, false, isHovered(pos));
+          if (!highlightedPositions.some(p => p.string === string && p.fret === fret) &&
+            !secondaryHighlightedPositions.some(p => p.string === string && p.fret === fret) && !isClickedPos) {
+            drawNote(ctx, pos, false, (!hideNoteNames && !isPositionMasked(pos)) || isPositionRevealed(pos), false, false, isHovered(pos));
           }
         }
       }
     }
-  }, [stringCount, tuning, startFret, endFret, win, highlightedPositions, secondaryHighlightedPositions, maskedPositions, showAllNotes, canvasWidth, canvasHeight, colors, hideNoteNames, revealedPositions, resolvedTheme, clickedPosition, displayMode, rootNote, spellingTable, hoverPosition]);
+
+    if (keyboardPosition && keyboardPosition.string < stringCount &&
+      keyboardPosition.fret >= startFret && keyboardPosition.fret <= endFret) {
+      const x = keyboardPosition.fret === 0 ? PADDING_X + NUT_WIDTH / 2 : xAtPos(win, keyboardPosition.fret - 0.5);
+      const y = PADDING_Y + stringIndexToVisualRow(keyboardPosition.string) * STRING_SPACING;
+      ctx.strokeStyle = colors.noteTarget;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x - win.noteRadius, y - win.noteRadius, win.noteRadius * 2, win.noteRadius * 2);
+    }
+  }, [stringCount, tuning, startFret, endFret, win, highlightedPositions, secondaryHighlightedPositions, maskedPositions, showAllNotes, canvasWidth, canvasHeight, colors, hideNoteNames, revealedPositions, resolvedTheme, clickedPosition, displayMode, rootNote, spellingTable, chordNoteSpellings, hoverPosition, keyboardPosition]);
 
   const drawNote = (
     ctx: CanvasRenderingContext2D,
@@ -418,59 +435,49 @@ const Fretboard: React.FC<FretboardProps> = ({
     }
   };
 
-  const handleCanvasClick = useCallback(async (event: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!interactive) return;
-    
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    
+  const activatePosition = useCallback(async (position: FretPosition) => {
     await initAudio();
-    
-    const rect = canvas.getBoundingClientRect();
-    // Scale click coordinates from rendered CSS size to logical canvas coordinates.
-    // The canvas may be rendered smaller than canvasWidth/canvasHeight due to
-    // CSS constraints (e.g., maxWidth: 100%), so we must map accordingly.
-    const scaleX = canvasWidth / rect.width;
-    const scaleY = canvasHeight / rect.height;
-    const x = (event.clientX - rect.left) * scaleX;
-    const y = (event.clientY - rect.top) * scaleY;
+    const note = getNoteAtPosition(position, tuning, stringCount);
+    if (clickTimeoutRef.current) clearTimeout(clickTimeoutRef.current);
+    setClickedPosition(position);
+    playNote(note, { duration: 1.5, velocity: masterVolume * 0.8 });
+    clickTimeoutRef.current = setTimeout(() => {
+      setClickedPosition(null);
+      clickTimeoutRef.current = null;
+    }, 1500);
+    onNoteClick?.(position, note);
+  }, [tuning, stringCount, masterVolume, onNoteClick]);
 
-    // Map the click to a fret via the windowed reverse transform. fretAtX
-    // rejects the label gutter and clicks past the last visible fret, and
-    // returns 0 only for the nut zone (which exists only when startFret === 0).
+  const handleCanvasClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!interactive) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    // Convert rendered dimensions to the canvas's logical coordinates.
+    const x = (event.clientX - rect.left) * canvasWidth / rect.width;
+    const y = (event.clientY - rect.top) * canvasHeight / rect.height;
     const fret = fretAtX(win, x);
-    if (fret < 0) return;
-    
-    // Calculate which string was clicked
-    // First get the visual row (0 = top = high E), then convert to string index
-    const visualRow = Math.round((y - PADDING_Y) / STRING_SPACING);
-    const string = visualRowToStringIndex(visualRow);
-    
-    if (string >= 0 && string < stringCount && fret <= endFret) {
-      const position: FretPosition = { string, fret };
-      const note = getNoteAtPosition(position, tuning, stringCount);
-      
-      // Show the clicked note temporarily
-      if (clickTimeoutRef.current) {
-        clearTimeout(clickTimeoutRef.current);
-      }
-      setClickedPosition(position);
-
-      // Play the note
-      playNote(note, { duration: 1.5, velocity: masterVolume * 0.8 });
-
-      // Clear the clicked position after the note finishes playing
-      clickTimeoutRef.current = setTimeout(() => {
-        setClickedPosition(null);
-        clickTimeoutRef.current = null;
-      }, 1500);
-      
-      // Callback
-      if (onNoteClick) {
-        onNoteClick(position, note);
-      }
+    const string = visualRowToStringIndex(Math.round((y - PADDING_Y) / STRING_SPACING));
+    if (fret >= startFret && fret <= endFret && string >= 0 && string < stringCount) {
+      setKeyboardPosition(null);
+      void activatePosition({ string, fret });
     }
-  }, [interactive, stringCount, endFret, win, tuning, masterVolume, onNoteClick, canvasWidth, canvasHeight]);
+  };
+
+  const handleCanvasKeyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
+    if (!interactive || event.altKey || event.ctrlKey || event.metaKey) return;
+    let string = Math.min(stringCount - 1, keyboardPosition?.string ?? stringCount - 1);
+    let fret = Math.max(startFret, Math.min(endFret, keyboardPosition?.fret ?? startFret));
+    switch (event.key) {
+      case 'ArrowUp': string = Math.min(stringCount - 1, string + 1); break;
+      case 'ArrowDown': string = Math.max(0, string - 1); break;
+      case 'ArrowLeft': fret = Math.max(startFret, fret - 1); break;
+      case 'ArrowRight': fret = Math.min(endFret, fret + 1); break;
+      case 'Enter': if (!event.repeat) void activatePosition({ string, fret }); break;
+      default: return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    setKeyboardPosition({ string, fret });
+  };
 
   const handleCanvasMouseMove = useCallback((event: React.MouseEvent<HTMLCanvasElement>) => {
     if (!interactive) {
@@ -576,6 +583,8 @@ const Fretboard: React.FC<FretboardProps> = ({
       <canvas
         ref={canvasRef}
         onClick={handleCanvasClick}
+        onKeyDown={handleCanvasKeyDown}
+        onBlur={() => setKeyboardPosition(null)}
         onMouseMove={handleCanvasMouseMove}
         onMouseLeave={handleCanvasMouseLeave}
         className={`${interactive ? 'cursor-pointer' : ''} rounded-lg`}
@@ -587,7 +596,15 @@ const Fretboard: React.FC<FretboardProps> = ({
         role="img"
         aria-label={`Guitar fretboard with ${stringCount} strings${startFret > 0 ? `, showing frets ${startFret} to ${endFret}` : ` and ${effectiveFretCount} frets`}. ${getHighlightedNotesDescription()}`}
         tabIndex={interactive ? 0 : undefined}
+        aria-describedby={interactive ? keyboardHintId : undefined}
+        aria-keyshortcuts={interactive ? 'ArrowLeft ArrowRight ArrowUp ArrowDown Enter' : undefined}
       />
+      {interactive && <>
+        <span id={keyboardHintId} className="sr-only">Use the arrow keys to choose a fret and string. Press Enter to play it.</span>
+        <span className="sr-only" role="status">
+          {keyboardPosition && `String ${stringCount - keyboardPosition.string}, fret ${keyboardPosition.fret}`}
+        </span>
+      </>}
       {startFret > 0 && (
         <div className="eyebrow text-center mt-1" aria-hidden="true">
           Frets {startFret}–{endFret}

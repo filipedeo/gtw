@@ -1,6 +1,7 @@
 import React from 'react';
 import { useGuitarStore } from '../stores/guitarStore';
 import {
+  INSTRUMENT_STRING_COUNTS,
   STANDARD_TUNINGS,
   NOTE_NAMES,
   normalizeNoteName,
@@ -62,9 +63,7 @@ const TuningPicker: React.FC<TuningPickerProps> = ({
     setTuning,
   } = useGuitarStore();
 
-  // Guitar: 6/7/8 strings. Bass: 4/5/6 strings.
-  const stringOptions: (4 | 5 | 6 | 7 | 8)[] =
-    instrument === 'bass' ? [4, 5, 6] : [6, 7, 8];
+  const stringOptions = INSTRUMENT_STRING_COUNTS[instrument];
 
   // Presets that match the current instrument and string count. Filtering by
   // note count (rather than a key suffix) keeps 7/8-string and bass variants
@@ -103,16 +102,17 @@ const TuningPicker: React.FC<TuningPickerProps> = ({
       {showStringCount && (
         <div className="mb-4">
           {labels && (
-            <label className="block text-sm mb-2" style={{ color: 'var(--text-secondary)' }}>
+            <span className="block text-sm mb-2" style={{ color: 'var(--text-secondary)' }}>
               Number of Strings
-            </label>
+            </span>
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Number of strings">
             {stringOptions.map(count => (
-              <button
+              <button type="button"
                 key={count}
                 onClick={() => setStringCount(count)}
-                className={`flex-1 phone-touch py-2 px-4 rounded-lg font-medium transition-all ${
+                aria-pressed={stringCount === count}
+                className={`flex-1 phone-touch whitespace-nowrap py-2 px-2 rounded-lg text-sm font-medium transition-all ${
                   stringCount === count ? 'btn-primary' : ''
                 }`}
                 style={stringCount !== count ? {
@@ -130,15 +130,15 @@ const TuningPicker: React.FC<TuningPickerProps> = ({
       {/* Tuning */}
       <div>
         {labels && (
-          <label className="block text-sm mb-2" style={{ color: 'var(--text-secondary)' }}>
+          <span className="block text-sm mb-2" style={{ color: 'var(--text-secondary)' }}>
             Tuning
-          </label>
+          </span>
         )}
         <select
           value={currentTuningKey ?? CUSTOM_TUNING_VALUE}
           onChange={(e) => handleTuningChange(e.target.value)}
           aria-label="Tuning"
-          className="w-full px-3 py-2 rounded-lg"
+          className="w-full min-w-0 px-3 py-2 rounded-lg"
           style={{
             backgroundColor: 'var(--bg-primary)',
             color: 'var(--text-primary)',
@@ -169,7 +169,7 @@ const TuningPicker: React.FC<TuningPickerProps> = ({
                     aria-label={`String ${stringLabel} note`}
                     value={pitch}
                     onChange={(e) => handleCustomStringChange(i, `${e.target.value}${octave}`)}
-                    className="flex-1 px-2 py-1.5 rounded-lg text-sm"
+                    className="min-w-0 flex-1 px-2 py-1.5 rounded-lg text-sm"
                     style={{
                       backgroundColor: 'var(--bg-primary)',
                       color: 'var(--text-primary)',

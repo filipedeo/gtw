@@ -5,12 +5,11 @@ import { useGuitarStore } from '../stores/guitarStore';
 import { getExercises } from '../api/exercises';
 import { getLearningPath } from '../lib/learningPath';
 import type { Exercise } from '../types/exercise';
-import { Button } from './ui';
 
 // Guided-path surface (roadmap P1#1): overall progress + one-tap resume /
 // "up next", derived from the pure learningPath engine. Deliberately compact —
 // the category nav already lets the learner browse the full catalogue.
-const LearningPathCard: React.FC = () => {
+const LearningPathCard: React.FC<{ onPractice: () => void }> = ({ onPractice }) => {
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
   const { instrument } = useGuitarStore();
   const { progress, goal, lastExerciseId } = useProgressStore();
@@ -51,40 +50,40 @@ const LearningPathCard: React.FC = () => {
     const idx = storeExercises.findIndex((e) => e.id === exercise.id);
     if (idx >= 0) goToExercise(idx);
     else setCurrentExercise(exercise);
-    requestAnimationFrame(() => {
-      document
-        .querySelector('[data-exercise-container]')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
+    onPractice();
   };
 
-  return (
-    <div className="card" role="region" aria-label="Learning path">
-      <div className="flex items-center justify-between mb-2">
+  const overview = (
+    <>
+      <span className="flex items-center justify-between mb-2">
         <span className="eyebrow">Learning path</span>
-        <span className="text-xs text-fg-muted tabular-nums">
+        <span id="learning-path-progress" className="text-xs text-fg-muted tabular-nums">
           {doneCount} / {total} practised
         </span>
-      </div>
-      <div className="h-1.5 rounded-full bg-surface-sunken overflow-hidden mb-3" aria-hidden="true">
-        <div className="h-full bg-accent transition-all" style={{ width: `${pct}%` }} />
-      </div>
-      {resumeExercise ? (
-        <>
-          <p className="text-xs text-fg-muted mb-1">
-            {isContinue ? 'Continue where you left off' : 'Up next'}
-          </p>
-          <p className="font-semibold text-fg-strong mb-3 leading-tight">{resumeExercise.title}</p>
-          <Button variant="primary" onClick={() => navigate(resumeExercise)}>
-            {isContinue ? 'Continue' : 'Start'}
-          </Button>
-        </>
-      ) : (
-        <p className="text-sm text-fg-muted">
-          You've practised every exercise on the path — keep reviewing to stay sharp.
-        </p>
-      )}
+      </span>
+      <span className="block h-1.5 rounded-full bg-surface-sunken overflow-hidden mb-3" aria-hidden="true">
+        <span className="block h-full bg-accent transition-all" style={{ width: `${pct}%` }} />
+      </span>
+    </>
+  );
+  if (!resumeExercise) return (
+    <div className="card" role="region" aria-label="Learning path">
+      {overview}
+      <p className="text-sm text-fg-muted">
+        You've practised every exercise on the path — keep reviewing to stay sharp.
+      </p>
     </div>
+  );
+
+  const action = isContinue ? 'Continue' : 'Start';
+  return (
+    <button type="button" className="card launch-card" onClick={() => navigate(resumeExercise)}
+      aria-label={`${action}: ${resumeExercise.title}`} aria-describedby="learning-path-progress">
+      {overview}
+      <span className="block text-xs text-fg-muted mb-1">{isContinue ? 'Continue where you left off' : 'Up next'}</span>
+      <strong className="block font-semibold text-fg-strong mb-3 leading-tight">{resumeExercise.title}</strong>
+      <span className="launch-card-cta">{action}<span aria-hidden="true">→</span></span>
+    </button>
   );
 };
 

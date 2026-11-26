@@ -394,15 +394,15 @@ select:focus-visible, input:focus-visible {
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
-  height: 6px;
-  background: var(--bg-tertiary);
-  border-radius: 3px;
+  height: 28px;
+  background: transparent;
   cursor: pointer;
 }
 
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
+  margin-top: -6px;
   width: 18px;
   height: 18px;
   background: var(--accent-primary);
@@ -418,13 +418,13 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
 input[type="range"]::-webkit-slider-runnable-track {
   height: 6px;
-  background: var(--bg-tertiary);
+  background: var(--text-muted);
   border-radius: 3px;
 }
 
 input[type="range"]::-moz-range-track {
   height: 6px;
-  background: var(--bg-tertiary);
+  background: var(--text-muted);
   border-radius: 3px;
   border: none;
 }
@@ -521,12 +521,6 @@ input[type="checkbox"] {
 
 .drawer-slide-in {
   animation: slideInRight 0.25s ease-out forwards;
-}
-
-/* Collapsible section grid animation */
-.collapsible-grid {
-  display: grid;
-  transition: grid-template-rows 0.25s ease;
 }
 
 /* Reduced motion — 92 plan §1.6. Opt-out for every animation/transition and

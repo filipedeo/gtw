@@ -1,3 +1,4 @@
+import { ignoresExerciseShortcut } from '../utils/exerciseShortcuts';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Exercise } from '../types/exercise';
 import { FretPosition, areNotesEqual, Instrument } from '../types/guitar';
@@ -41,6 +42,7 @@ const NoteSpeedExercise: React.FC<NoteSpeedExerciseProps> = ({ exercise }) => {
   const [attempts, setAttempts] = useState(0);
   const [personalBest, setPersonalBest] = useState(0);
   const [isNewBest, setIsNewBest] = useState(false);
+  const [stoppedEarly, setStoppedEarly] = useState(false);
 
   // ---- Current question ----
   const [currentPosition, setCurrentPosition] = useState<FretPosition | null>(null);
@@ -55,6 +57,7 @@ const NoteSpeedExercise: React.FC<NoteSpeedExerciseProps> = ({ exercise }) => {
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const intervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const handleAnswerRef = useRef<(answer: string) => void>(() => {});
+  const startButtonRef = useRef<HTMLButtonElement>(null);
   const handleFretClickRef = useRef<(position: FretPosition) => void>(() => {});
 
   const drillKey = formatDrillKey(instrument as Instrument, stringCount);
@@ -172,10 +175,11 @@ const NoteSpeedExercise: React.FC<NoteSpeedExerciseProps> = ({ exercise }) => {
     setScore(0);
     setAttempts(0);
     setIsNewBest(false);
+    setStoppedEarly(false);
     setTimeLeft(DRILL_DURATION_S);
     setPhase('running');
-    // Generate first question after state settles.
-    setTimeout(() => nextQuestionRef.current(), 0);
+    // Same batch as the phase change, so a restart never shows the previous question.
+    nextQuestionRef.current();
   }, []);
 
   const finishDrill = useCallback(() => {
@@ -195,6 +199,18 @@ const NoteSpeedExercise: React.FC<NoteSpeedExerciseProps> = ({ exercise }) => {
       setPersonalBest(finalScore);
     }
   }, [clearHighlights, drillKey, setMaskedPositions]);
+
+  // A stopped drill is discarded: no Drill Complete screen and no personal-best save.
+  const stopDrill = () => {
+    clearInterval(intervalRef.current);
+    stopAllNotes();
+    timeoutsRef.current.forEach((t) => clearTimeout(t));
+    timeoutsRef.current = [];
+    clearHighlights();
+    setStoppedEarly(true);
+    setPhase('idle');
+    requestAnimationFrame(() => startButtonRef.current?.focus());
+  };
 
   // ---- Answer handling (name-the-note direction) ----
   const handleAnswer = useCallback(
@@ -264,6 +280,7 @@ const NoteSpeedExercise: React.FC<NoteSpeedExerciseProps> = ({ exercise }) => {
   // ---- Keyboard shortcuts (1-4 for name-the-note) ----
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (ignoresExerciseShortcut(e)) return;
       if (phase !== 'running' || direction !== 'name-the-note' || selectedAnswer !== null) return;
 
       const keyMap: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3 };
@@ -344,7 +361,14 @@ const NoteSpeedExercise: React.FC<NoteSpeedExerciseProps> = ({ exercise }) => {
             </p>
           )}
 
+          {stoppedEarly && (
+            <p className="text-sm mb-4" role="status" style={{ color: 'var(--text-secondary)' }}>
+              Drill stopped. Partial drills don't count toward your personal best.
+            </p>
+          )}
+
           <button
+            ref={startButtonRef}
             onClick={startDrill}
             className="btn-primary px-8 py-3 text-base"
           >
@@ -433,19 +457,24 @@ const NoteSpeedExercise: React.FC<NoteSpeedExerciseProps> = ({ exercise }) => {
     <div className="space-y-4">
       {/* Live stats bar */}
       <div className="flex items-center justify-between">
-        <div
-          className="px-4 py-2 rounded-[var(--rad-md)]"
-          style={{
-            backgroundColor: timeLeft <= 10 ? 'var(--danger)' : 'var(--surface-sunken)',
-            color: timeLeft <= 10 ? 'white' : 'var(--fg-strong)',
-            fontWeight: 700,
-            fontSize: '1.25rem',
-            minWidth: '4rem',
-            textAlign: 'center',
-          }}
-          aria-label={`Time remaining: ${timeLeft} seconds`}
-        >
-          {timeLeft}s
+        <div className="flex items-center gap-2">
+          <div
+            className="px-4 py-2 rounded-[var(--rad-md)]"
+            style={{
+              backgroundColor: timeLeft <= 10 ? 'var(--danger)' : 'var(--surface-sunken)',
+              color: timeLeft <= 10 ? 'white' : 'var(--fg-strong)',
+              fontWeight: 700,
+              fontSize: '1.25rem',
+              minWidth: '4rem',
+              textAlign: 'center',
+            }}
+            aria-label={`Time remaining: ${timeLeft} seconds`}
+          >
+            {timeLeft}s
+          </div>
+          <button onClick={stopDrill} className="btn-secondary text-sm">
+            Stop drill
+          </button>
         </div>
         <div className="text-right">
           <div className="text-2xl font-bold" style={{ color: 'var(--accent-primary)' }}>

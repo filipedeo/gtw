@@ -1,12 +1,10 @@
 import React from 'react';
 import { useProgressStore } from '../stores/progressStore';
 import { useExerciseStore } from '../stores/exerciseStore';
-import SessionPlanner from './SessionPlanner';
 import { FlameIcon } from './icons';
-import PracticePlanCard from './PracticePlanCard';
 import ReviewSessionCard from './ReviewSessionCard';
 
-const ProgressDashboard: React.FC<{ showSessionPlanner?: boolean }> = React.memo(({ showSessionPlanner = true }) => {
+const ProgressDashboard: React.FC<{ onPractice: () => void }> = React.memo(({ onPractice }) => {
   const { progress, getNextReviews } = useProgressStore();
   const { sessionResults } = useExerciseStore();
 
@@ -31,13 +29,9 @@ const ProgressDashboard: React.FC<{ showSessionPlanner?: boolean }> = React.memo
 
   return (
     <>
-    <PracticePlanCard />
-    <ReviewSessionCard />
-    {showSessionPlanner && <SessionPlanner />}
-
-    <div className="card">
-      <h3 className="font-semibold mb-4 text-fg-strong">
-        Progress
+    <section aria-labelledby="practice-activity-title">
+      <h3 id="practice-activity-title" className="font-semibold mb-4 text-fg-strong">
+        Practice activity
       </h3>
 
       <div className="space-y-4">
@@ -61,9 +55,9 @@ const ProgressDashboard: React.FC<{ showSessionPlanner?: boolean }> = React.memo
         </div>
 
         {/* Stats Grid — accent + neutral family */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="group" aria-label="Practice statistics">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3" role="group" aria-label="Practice statistics">
           <div
-            className="p-3 rounded-lg bg-accent-subtle"
+            className="min-w-0 p-2 sm:p-3 rounded-lg bg-accent-subtle"
             role="region"
             aria-label={`Exercises completed: ${progress.totalExercisesCompleted}`}
           >
@@ -73,7 +67,7 @@ const ProgressDashboard: React.FC<{ showSessionPlanner?: boolean }> = React.memo
             </p>
           </div>
           <div
-            className="p-3 rounded-lg bg-surface-sunken"
+            className="min-w-0 p-2 sm:p-3 rounded-lg bg-surface-sunken"
             role="region"
             aria-label={`Time practiced: ${formatTime(progress.totalTimeSpent)}`}
           >
@@ -83,7 +77,7 @@ const ProgressDashboard: React.FC<{ showSessionPlanner?: boolean }> = React.memo
             </p>
           </div>
           <div
-            className="p-3 rounded-lg bg-surface-sunken"
+            className="min-w-0 p-2 sm:p-3 rounded-lg bg-surface-sunken"
             role="region"
             aria-label={`Best streak: ${progress.longestStreak} ${progress.longestStreak === 1 ? 'day' : 'days'}`}
           >
@@ -93,7 +87,7 @@ const ProgressDashboard: React.FC<{ showSessionPlanner?: boolean }> = React.memo
             </p>
           </div>
           <div
-            className="p-3 rounded-lg bg-surface-sunken"
+            className="min-w-0 p-2 sm:p-3 rounded-lg bg-surface-sunken"
             role="region"
             aria-label={`Last practice: ${formatDate(progress.lastPracticeDate)}`}
           >
@@ -183,7 +177,8 @@ const ProgressDashboard: React.FC<{ showSessionPlanner?: boolean }> = React.memo
           )}
         </div>
       </div>
-    </div>
+    </section>
+    <ReviewSessionCard onPractice={onPractice} />
     </>
   );
 });

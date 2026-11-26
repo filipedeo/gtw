@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import * as Tone from 'tone';
+import { Interval, Note } from 'tonal';
 import { Exercise } from '../types/exercise';
 import { useGuitarStore } from '../stores/guitarStore';
 import { useExerciseStore } from '../stores/exerciseStore';
 import { initAudio, playChord } from '../lib/audioEngine';
-import { buildProgressionChords, getModeNotes, NOTE_NAMES } from '../lib/theoryEngine';
+import { buildProgressionChords, getChordNotes, getModeNotes, NOTE_NAMES } from '../lib/theoryEngine';
 import { getScalePositions } from '../utils/fretboardCalculations';
 import { normalizeNoteName } from '../types/guitar';
 import { JAM_PROGRESSIONS } from '../data/jamProgressions';
@@ -14,6 +15,7 @@ import PracticeRating from './PracticeRating';
 import ActiveRecallPanel from './ActiveRecallPanel';
 import { useActiveRecall } from '../hooks/useActiveRecall';
 import CollapsibleSection from './CollapsibleSection';
+import ExerciseControlGroup from './ExerciseControlGroup';
 import ScaleNotesDisplay from './ScaleNotesDisplay';
 
 interface JamModeExerciseProps {
@@ -89,6 +91,23 @@ const JamModeExercise: React.FC<JamModeExerciseProps> = ({ exercise }) => {
 
   const progression = JAM_PROGRESSIONS[selectedProgressionIndex];
   const genres = getGenres();
+  const chords = useMemo(() => buildProgressionChords(selectedKey, progression.degrees), [selectedKey, progression]);
+  const currentChord = chords[currentChordIndex % chords.length];
+  const chordNoteNames = useMemo(() => {
+    if (!currentChord) return [];
+    const distance = ((Note.chroma(currentChord.root) ?? 0) - (Note.chroma(selectedKey) ?? 0) + 12) % 12;
+    const root = Note.transpose(selectedKey, Interval.fromSemitones(distance));
+    const quality = currentChord.intervals[2] === 6 ? 'dim' : currentChord.intervals[1] === 3 ? 'm' : '';
+    return getChordNotes(`${root}${quality}`);
+  }, [currentChord, selectedKey]);
+  const chordNoteSpellings = useMemo(() => {
+    const names: string[] = [];
+    for (const name of chordNoteNames) {
+      const pitch = Note.chroma(name);
+      if (pitch !== undefined) names[pitch] = name;
+    }
+    return names;
+  }, [chordNoteNames]);
 
   // Reset progression index when exercise changes
   useEffect(() => {
@@ -113,24 +132,13 @@ const JamModeExercise: React.FC<JamModeExerciseProps> = ({ exercise }) => {
         setRootNote(normalizedKey);
         setScaleContext({ root: selectedKey, name: progression.suggestedScale });
 
-        // Secondary: chord tones of current chord
-        const chords = buildProgressionChords(selectedKey, progression.degrees);
-        if (chords.length > 0) {
-          const currentChord = chords[currentChordIndex % chords.length];
-          const chordNoteNames = currentChord.intervals.map(semitones => {
-            const rootIdx = NOTE_NAMES.indexOf(currentChord.root);
-            return NOTE_NAMES[(rootIdx + semitones) % 12];
-          });
-          const chordPositions = getScalePositions(chordNoteNames, tuning, stringCount, maxFret);
-          setSecondaryHighlightedPositions(chordPositions);
-        }
+        setSecondaryHighlightedPositions(getScalePositions(chordNoteNames, tuning, stringCount, maxFret));
       }
     } catch (e) {
       console.error('Error updating jam fretboard:', e);
     }
   }, [
-    selectedKey, selectedProgressionIndex, currentChordIndex, showFullFretboard,
-    isActive, stringCount, tuning, maxFret, progression,
+    selectedKey, progression, chordNoteNames, isActive, stringCount, tuning, maxFret,
     setHighlightedPositions, setSecondaryHighlightedPositions, setRootNote, setScaleContext,
   ]);
 
@@ -152,7 +160,6 @@ const JamModeExercise: React.FC<JamModeExerciseProps> = ({ exercise }) => {
     await initAudio();
     await Tone.start();
 
-    const chords = buildProgressionChords(selectedKey, progression.degrees);
     if (chords.length === 0) return;
 
     const transport = Tone.getTransport();
@@ -195,7 +202,7 @@ const JamModeExercise: React.FC<JamModeExerciseProps> = ({ exercise }) => {
     }
     isPlayingRef.current = true;
     setIsPlaying(true);
-  }, [selectedKey, progression, bpm]);
+  }, [chords, progression, bpm]);
 
   const handleTogglePlayback = useCallback(async () => {
     if (isPlayingRef.current) {
@@ -226,13 +233,10 @@ const JamModeExercise: React.FC<JamModeExerciseProps> = ({ exercise }) => {
     };
   }, [clearHighlights]);
 
-  // Build chord progression for display
-  const chords = buildProgressionChords(selectedKey, progression.degrees);
-
   return (
     <div className="space-y-6">
       {/* Key Selection */}
-      <CollapsibleSection title="Key" defaultOpen={true}>
+      <ExerciseControlGroup label="Key">
         <div className="flex flex-wrap gap-1">
           {KEYS.map((key) => (
             <button
@@ -255,7 +259,7 @@ const JamModeExercise: React.FC<JamModeExerciseProps> = ({ exercise }) => {
             </button>
           ))}
         </div>
-      </CollapsibleSection>
+      </ExerciseControlGroup>
 
       {/* Progression Selection */}
       <div>
@@ -360,7 +364,7 @@ const JamModeExercise: React.FC<JamModeExerciseProps> = ({ exercise }) => {
       />
 
       {/* Display options */}
-      <div className="flex items-center gap-4">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
         <label className="flex items-center gap-2 text-sm min-h-[var(--target-min)]" style={{ color: 'var(--text-primary)' }}>
           <input
             type="checkbox"
@@ -387,6 +391,7 @@ const JamModeExercise: React.FC<JamModeExerciseProps> = ({ exercise }) => {
           interactive={true}
           hideNoteNames={recall.hideNames}
           revealedPositions={recall.revealed}
+          chordNoteSpellings={chordNoteSpellings}
           onNoteClick={recall.active ? recall.onFretClick : undefined}
         />
       </div>

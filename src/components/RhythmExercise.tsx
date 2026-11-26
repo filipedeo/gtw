@@ -1,3 +1,4 @@
+import { ignoresExerciseShortcut } from '../utils/exerciseShortcuts';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Exercise } from '../types/exercise';
 import { useExercise } from '../hooks/useExercise';
@@ -38,14 +39,15 @@ const PHASE_LABELS: Record<Phase, string> = {
 };
 
 const RhythmExercise: React.FC<RhythmExerciseProps> = ({ exercise }) => {
+  const [phase, setPhase] = useState<Phase>('idle');
   const { score, questionNumber, isComplete, recordAnswer, scorePercentage, resetExercise } = useExercise({
     exerciseId: exercise.id,
     exerciseType: exercise.type,
     totalQuestions: TOTAL_ROUNDS,
+    showingFeedback: phase === 'result',
   });
 
   // --- UI state ---
-  const [phase, setPhase] = useState<Phase>('idle');
   const [mode, setMode] = useState<Mode>('reading');
   const [bpm, setBpm] = useState(() => DEFAULT_BPM_BY_DIFFICULTY[exercise.difficulty] ?? 80);
   const [pattern, setPattern] = useState<RhythmPattern>(() => getPattern(exercise.difficulty, 0));
@@ -310,7 +312,7 @@ const RhythmExercise: React.FC<RhythmExerciseProps> = ({ exercise }) => {
   // --- Keyboard: Space to tap ---
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Space') {
+      if (e.code === 'Space' && !ignoresExerciseShortcut(e)) {
         const p = phaseRef.current;
         if (p === 'playing' || p === 'tapping') {
           e.preventDefault();

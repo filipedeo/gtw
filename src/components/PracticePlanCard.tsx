@@ -18,7 +18,7 @@ const REASON_META: Record<
   refresh: { badge: 'Keep it fresh', cta: 'Practise' },
 };
 
-const PracticePlanCard: React.FC = () => {
+const PracticePlanCard: React.FC<{ onPractice: () => void }> = ({ onPractice }) => {
   const { progress, getNextReviews } = useProgressStore();
   const { exercises, setSelectedCategory, setCurrentExercise, goToExercise } =
     useExerciseStore();
@@ -39,8 +39,6 @@ const PracticePlanCard: React.FC = () => {
   const meta = REASON_META[reason];
 
   const launch = () => {
-    // Mirror the session planner's navigation so the exercise view is reached
-    // regardless of which panel this card is rendered in.
     setSelectedCategory('all');
     const idx = exercises.findIndex((e) => e.id === exercise.id);
     if (idx >= 0) {
@@ -48,60 +46,29 @@ const PracticePlanCard: React.FC = () => {
     } else {
       setCurrentExercise(exercise);
     }
-    if (typeof document !== 'undefined') {
-      requestAnimationFrame(() => {
-        document
-          .querySelector('[data-exercise-container]')
-          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-    }
+    onPractice();
   };
 
   const dueCount = dueReviews.length;
 
   return (
-    <div className="card" data-testid="practice-plan-card">
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <h3 className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-          Up next
-        </h3>
-        {dueCount > 0 && (
-          <span
-            className="text-xs font-medium px-2 py-1 rounded-full"
-            style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }}
-            aria-label={`${dueCount} exercise${dueCount === 1 ? '' : 's'} due for review`}
-          >
-            {dueCount} due
-          </span>
-        )}
-      </div>
-
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="min-w-0">
-          <div
-            className="text-xs uppercase tracking-wide mb-1"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            {meta.badge}
-          </div>
-          <div className="font-medium truncate" style={{ color: 'var(--text-primary)' }}>
-            {exercise.title}
-          </div>
-          <div className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-            {detail}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={launch}
-          className="btn-primary shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
-          aria-label={`${meta.cta}: ${exercise.title}`}
-        >
-          {meta.cta}
-        </button>
-      </div>
-    </div>
+    <button type="button" className="card launch-card" data-testid="practice-plan-card" onClick={launch}
+      aria-label={`${meta.cta}: ${exercise.title}`} aria-describedby="practice-plan-detail">
+      <span className="flex items-center justify-between gap-2 mb-3">
+        <strong className="font-semibold text-fg-strong">Up next</strong>
+        {dueCount > 0 && <span className="text-xs font-medium px-2 py-1 rounded-full bg-surface-sunken text-fg-muted">
+          {dueCount} due
+        </span>}
+      </span>
+      <span className="flex items-center justify-between gap-3 flex-wrap">
+        <span className="min-w-0">
+          <span className="block text-xs uppercase tracking-wide mb-1 text-fg-muted">{meta.badge}</span>
+          <strong className="block font-medium text-fg-strong">{exercise.title}</strong>
+          <span id="practice-plan-detail" className="block text-sm mt-1 text-fg-muted">{detail}</span>
+        </span>
+        <span className="launch-card-cta">{meta.cta}<span aria-hidden="true">→</span></span>
+      </span>
+    </button>
   );
 };
 

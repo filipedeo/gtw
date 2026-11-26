@@ -1,3 +1,4 @@
+import { ignoresExerciseShortcut } from '../utils/exerciseShortcuts';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Exercise } from '../types/exercise';
 import { useExercise } from '../hooks/useExercise';
@@ -65,10 +66,12 @@ function kindsForDifficulty(difficulty: number): QuestionKind[] {
 }
 
 const CircleOfFifthsExercise: React.FC<CircleOfFifthsExerciseProps> = ({ exercise }) => {
+  const [showFeedback, setShowFeedback] = useState(false);
   const { score, questionNumber, isActive, recordAnswer, scorePercentage } = useExercise({
     exerciseId: exercise.id,
     exerciseType: exercise.type,
     totalQuestions: 10,
+    showingFeedback: showFeedback,
   });
   const [challengeEnabled, setChallengeEnabled] = useState(false);
   const challenge = useChallengeMode({ exerciseId: exercise.id });
@@ -76,7 +79,6 @@ const CircleOfFifthsExercise: React.FC<CircleOfFifthsExerciseProps> = ({ exercis
   const [question, setQuestion] = useState<Question | null>(null);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
-  const [showFeedback, setShowFeedback] = useState(false);
 
   const handleAnswerRef = useRef<(answer: string) => void>(() => {});
   const isMountedRef = useRef(true);
@@ -224,6 +226,7 @@ const CircleOfFifthsExercise: React.FC<CircleOfFifthsExerciseProps> = ({ exercis
   // Keyboard 1-4 shortcuts.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (ignoresExerciseShortcut(e)) return;
       if (!isActive || selectedAnswer !== null || !question) return;
       const keyMap: { [key: string]: number } = { '1': 0, '2': 1, '3': 2, '4': 3 };
       if (e.key in keyMap) {

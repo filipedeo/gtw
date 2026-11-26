@@ -8,7 +8,7 @@ import { SunIcon, MoonIcon, MonitorIcon } from './icons';
 
 const SettingsPanel: React.FC = () => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
-  const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [dataMessage, setDataMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const {
     instrument,
@@ -29,6 +29,7 @@ const SettingsPanel: React.FC = () => {
   const handleResetProgress = () => {
     if (showResetConfirm) {
       resetProgress();
+      setDataMessage({ ok: true, text: 'Progress reset.' });
       setShowResetConfirm(false);
     } else {
       setShowResetConfirm(true);
@@ -46,6 +47,7 @@ const SettingsPanel: React.FC = () => {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    setDataMessage({ ok: true, text: 'Progress backup download started.' });
   };
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -56,13 +58,13 @@ const SettingsPanel: React.FC = () => {
     const reader = new FileReader();
     reader.onload = () => {
       const result = importData(typeof reader.result === 'string' ? reader.result : '');
-      setImportMsg(
+      setDataMessage(
         result.ok
           ? { ok: true, text: 'Progress imported successfully.' }
           : { ok: false, text: result.error ?? 'Import failed.' }
       );
     };
-    reader.onerror = () => setImportMsg({ ok: false, text: 'Could not read that file.' });
+    reader.onerror = () => setDataMessage({ ok: false, text: 'Could not read that file.' });
     reader.readAsText(file);
   };
 
@@ -73,12 +75,13 @@ const SettingsPanel: React.FC = () => {
         <h4 className="font-medium mb-3" style={{ color: 'var(--text-primary)' }}>
           Appearance
         </h4>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Appearance">
           {(['light', 'dark', 'system'] as const).map(t => (
-            <button
+            <button type="button"
               key={t}
               onClick={() => setTheme(t)}
-              className={`flex-1 phone-touch py-2 px-3 rounded-lg font-medium transition-all capitalize inline-flex items-center justify-center gap-2 ${
+              aria-pressed={theme === t}
+              className={`flex-1 phone-touch py-2 px-2 rounded-lg text-sm font-medium transition-all capitalize inline-flex items-center justify-center gap-1 ${
                 theme === t ? 'btn-primary' : ''
               }`}
               style={theme !== t ? {
@@ -101,11 +104,12 @@ const SettingsPanel: React.FC = () => {
 
         {/* Instrument Toggle */}
         <div className="mb-4">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Instrument">
             {(['guitar', 'bass'] as Instrument[]).map(inst => (
-              <button
+              <button type="button"
                 key={inst}
                 onClick={() => handleInstrumentChange(inst)}
+                aria-pressed={instrument === inst}
                 className={`flex-1 phone-touch py-2 px-4 rounded-lg font-medium transition-all ${
                   instrument === inst ? 'btn-primary' : ''
                 }`}
@@ -114,7 +118,7 @@ const SettingsPanel: React.FC = () => {
                   color: 'var(--text-secondary)'
                 } : {}}
               >
-                {inst === 'guitar' ? '🎸 Guitar' : '🎸 Bass'}
+                <span aria-hidden="true">🎸</span>{inst === 'guitar' ? ' Guitar' : ' Bass'}
               </button>
             ))}
           </div>
@@ -132,18 +136,19 @@ const SettingsPanel: React.FC = () => {
 
         {/* Display Mode */}
         <div className="mb-4">
-          <label className="block text-sm mb-2" style={{ color: 'var(--text-secondary)' }}>
+          <span className="block text-sm mb-2" style={{ color: 'var(--text-secondary)' }}>
             Note Display
-          </label>
-          <div className="flex flex-wrap gap-2">
+          </span>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Note display">
             {([
               { value: 'notes', label: 'Notes' },
               { value: 'intervals', label: 'Intervals' },
               { value: 'degrees', label: 'Degrees' }
             ] as const).map(mode => (
-              <button
+              <button type="button"
                 key={mode.value}
                 onClick={() => setDisplayMode(mode.value)}
+                aria-pressed={displayMode === mode.value}
                 className={`px-4 py-2 phone-touch rounded-lg font-medium transition-all text-sm ${
                   displayMode === mode.value ? 'btn-primary' : ''
                 }`}
@@ -183,7 +188,7 @@ const SettingsPanel: React.FC = () => {
 
         {/* Backup / restore */}
         <div className="mb-4 space-y-2">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={handleExport}
               className="flex-1 phone-touch py-2 px-4 rounded-lg font-medium transition-colors text-sm"
@@ -207,13 +212,13 @@ const SettingsPanel: React.FC = () => {
             aria-label="Import progress backup file"
             onChange={handleImportFile}
           />
-          {importMsg ? (
+          {dataMessage ? (
             <p
               className="text-xs"
               role="status"
-              style={{ color: importMsg.ok ? 'var(--success)' : 'var(--error)' }}
+              style={{ color: dataMessage.ok ? 'var(--success)' : 'var(--error)' }}
             >
-              {importMsg.text}
+              {dataMessage.text}
             </p>
           ) : (
             <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
@@ -227,7 +232,7 @@ const SettingsPanel: React.FC = () => {
             <p className="text-sm font-medium" style={{ color: 'var(--error)' }}>
               Are you sure? This will permanently delete all your practice history and progress.
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 onClick={handleResetProgress}
                 className="flex-1 py-2 px-4 rounded-lg font-medium transition-colors"

@@ -14,6 +14,7 @@ import PracticeRating from './PracticeRating';
 import ActiveRecallPanel from './ActiveRecallPanel';
 import { useActiveRecall } from '../hooks/useActiveRecall';
 import CollapsibleSection from './CollapsibleSection';
+import ExerciseControlGroup from './ExerciseControlGroup';
 import ScaleNotesDisplay from './ScaleNotesDisplay';
 
 interface WalkingBassExerciseProps {
@@ -281,7 +282,7 @@ const WalkingBassExercise: React.FC<WalkingBassExerciseProps> = ({ exercise }) =
   return (
     <div className="space-y-6">
       {/* Key Selection */}
-      <CollapsibleSection title="Key" defaultOpen={true}>
+      <ExerciseControlGroup label="Key">
         <div className="flex flex-wrap gap-1 pt-1">
           {KEYS.map((key) => (
             <button
@@ -299,7 +300,7 @@ const WalkingBassExercise: React.FC<WalkingBassExerciseProps> = ({ exercise }) =
             </button>
           ))}
         </div>
-      </CollapsibleSection>
+      </ExerciseControlGroup>
 
       {/* Scale Notes */}
       <ScaleNotesDisplay

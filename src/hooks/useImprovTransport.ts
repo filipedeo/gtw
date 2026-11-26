@@ -4,13 +4,22 @@ import type { ImprovGroove, ImprovPlan } from '../types/improv';
 
 type TransportStatus = 'idle' | 'starting' | 'playing';
 
+const BAR_STEPS = 16;
+const SEEK_LEAD = 0.025;
+
 interface Session {
   audio: ImprovAudio;
   plan: ImprovPlan;
   groove: ImprovGroove;
   sixteenth: number;
   downbeat: number;
+  firstStep: number;
+  completed: number;
+  spent: number;
+  loopLimit: number;
+  countIn: boolean;
   next: number;
+  endStep: number;
   timer: number | null;
   started: boolean;
 }
@@ -19,6 +28,24 @@ interface Preview {
   context: AudioContext;
   audio: ImprovAudio | null;
   timer: number | null;
+}
+
+function partialLoop(session: Session) {
+  return session.firstStep ? session.plan.frames.length - session.firstStep : 0;
+}
+
+function timeAt(session: Session, now: number) {
+  const duration = session.endStep * session.sixteenth;
+  return now >= session.downbeat + duration ? duration : now - session.downbeat;
+}
+
+function ticksAt(session: Session, elapsed: number) {
+  return elapsed === session.endStep * session.sixteenth
+    ? session.endStep : Math.max(-BAR_STEPS, Math.floor(elapsed / session.sixteenth));
+}
+
+function roundsAt(session: Session, ticks: number) {
+  return session.completed + Math.floor(Math.max(0, ticks - partialLoop(session)) / session.plan.frames.length);
 }
 
 async function resumeAudio(context: AudioContext) {
@@ -36,9 +63,11 @@ async function resumeAudio(context: AudioContext) {
   }
 }
 
-export function useImprovTransport(plan: ImprovPlan, bpm: number, groove: ImprovGroove, volume: number) {
+export function useImprovTransport(plan: ImprovPlan, bpm: number, groove: ImprovGroove, volume: number, roundLimit?: number) {
   const [status, setStatus] = useState<TransportStatus>('idle');
-  const [step, setStep] = useState(-16);
+  const [step, setStep] = useState(-BAR_STEPS);
+  const [startSelection, setStartSelection] = useState<{ plan: ImprovPlan; bar: number }>();
+  const startBar = startSelection?.plan === plan ? startSelection.bar : 0;
   const [rounds, setRounds] = useState(0);
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -57,19 +86,21 @@ export function useImprovTransport(plan: ImprovPlan, bpm: number, groove: Improv
     void preview.context.close().catch(() => {});
   }, []);
 
-  const syncPosition = useCallback((session: Session) => {
+  const syncPosition = useCallback((session: Session, now = session.audio.context.currentTime) => {
     if (!session.started || !mountedRef.current) return;
-    const elapsed = session.audio.context.currentTime - session.downbeat;
-    const absoluteStep = Math.max(-16, Math.floor(elapsed / session.sixteenth));
-    if (absoluteStep < 0) {
-      setStep(absoluteStep);
-      setRounds(0);
-      setSeconds(0);
-    } else {
-      setStep(absoluteStep % session.plan.frames.length);
-      setRounds(Math.floor(absoluteStep / session.plan.frames.length));
-      setSeconds(Math.floor(elapsed));
+    const elapsed = timeAt(session, now);
+    const ticks = ticksAt(session, elapsed);
+    if (ticks < 0) {
+      if (session.countIn) setStep(ticks);
+      else {
+        setRounds(session.completed);
+        setSeconds(Math.floor(session.spent));
+      }
+      return;
     }
+    setStep((session.firstStep + ticks) % session.plan.frames.length);
+    setRounds(roundsAt(session, ticks));
+    setSeconds(Math.floor(session.spent + elapsed));
   }, []);
 
   const stop = useCallback(() => {
@@ -86,11 +117,51 @@ export function useImprovTransport(plan: ImprovPlan, bpm: number, groove: Improv
     if (mountedRef.current) setStatus('idle');
   }, [closePreview, syncPosition]);
 
-  const start = useCallback(async () => {
+  const schedule = useCallback((session: Session) => {
+    if (sessionRef.current !== session) return;
+    if (document.hidden) {
+      stop();
+      setError('Audio stopped because the page was hidden.');
+      return;
+    }
+    const { audio, plan: playingPlan, downbeat, endStep, sixteenth } = session;
+    const now = audio.context.currentTime;
+    if (now >= downbeat + endStep * sixteenth) {
+      stop();
+      return;
+    }
+    const nextTime = downbeat + session.next * sixteenth;
+    if (session.next < endStep && nextTime < now - 0.005) {
+      stop();
+      setError('Audio stopped because the browser delayed playback. Start again to keep the beat in sync.');
+      return;
+    }
+    try {
+      while (session.next < endStep && downbeat + session.next * sixteenth < now + 0.15) {
+        const time = downbeat + session.next * sixteenth;
+        if (session.next < 0) {
+          if (session.next % 4 === 0) audio.count(time, session.next === -BAR_STEPS);
+        } else {
+          const index = (session.firstStep + session.next) % playingPlan.frames.length;
+          const frame = playingPlan.frames[index];
+          const bar = playingPlan.bars[frame.bar];
+          if (!bar) throw new Error('This practice plan has an invalid bar.');
+          audio.frame(frame, bar.chord, index % BAR_STEPS, time, sixteenth, session.groove);
+        }
+        session.next++;
+      }
+      syncPosition(session, now);
+    } catch (cause) {
+      stop();
+      setError(cause instanceof Error ? cause.message : 'Audio playback failed.');
+    }
+  }, [stop, syncPosition]);
+
+  const startAt = useCallback(async (bar: number) => {
     if (statusRef.current !== 'idle') return false;
     closePreview();
     setError(null);
-    setStep(-16);
+    setStep(-BAR_STEPS);
     setRounds(0);
     setSeconds(0);
     if (document.hidden) {
@@ -109,9 +180,13 @@ export function useImprovTransport(plan: ImprovPlan, bpm: number, groove: Improv
     try {
       context = new AudioContext();
       const audio = new ImprovAudio(context, volumeRef.current);
+      const firstStep = bar * BAR_STEPS;
+      const loopLimit = roundLimit && roundLimit >= 1 ? Math.floor(roundLimit) : Infinity;
       session = {
         audio, plan, groove, sixteenth: 60 / bpm / 4,
-        downbeat: 0, next: -16, timer: null, started: false,
+        firstStep, completed: 0, spent: 0, loopLimit, countIn: true,
+        downbeat: 0, next: -BAR_STEPS, timer: null, started: false,
+        endStep: (firstStep ? plan.frames.length - firstStep : 0) + loopLimit * plan.frames.length,
       };
       sessionRef.current = session;
       await resumeAudio(context);
@@ -122,7 +197,7 @@ export function useImprovTransport(plan: ImprovPlan, bpm: number, groove: Improv
         return false;
       }
       audio.setVolume(volumeRef.current);
-      session.downbeat = context.currentTime + 0.08 + 16 * session.sixteenth;
+      session.downbeat = context.currentTime + 0.08 + BAR_STEPS * session.sixteenth;
       session.started = true;
       statusRef.current = 'playing';
       setStatus('playing');
@@ -133,41 +208,10 @@ export function useImprovTransport(plan: ImprovPlan, bpm: number, groove: Improv
           setError('Audio stopped because the audio device was interrupted.');
         }
       };
-      const schedule = () => {
-        if (sessionRef.current !== activeSession) return;
-        if (document.hidden) {
-          stop();
-          setError('Audio stopped because the page was hidden.');
-          return;
-        }
-        const now = activeSession.audio.context.currentTime;
-        const nextTime = activeSession.downbeat + activeSession.next * activeSession.sixteenth;
-        if (nextTime < now - 0.005) {
-          stop();
-          setError('Audio stopped because the browser delayed playback. Start again to keep the beat in sync.');
-          return;
-        }
-        try {
-          while (activeSession.downbeat + activeSession.next * activeSession.sixteenth < now + 0.15) {
-            const time = activeSession.downbeat + activeSession.next * activeSession.sixteenth;
-            if (activeSession.next < 0) {
-              if (activeSession.next % 4 === 0) activeSession.audio.count(time, activeSession.next === -16);
-            } else {
-              const frame = activeSession.plan.frames[activeSession.next % activeSession.plan.frames.length];
-              const bar = activeSession.plan.bars[frame.bar];
-              if (!bar) throw new Error('This practice plan has an invalid bar.');
-              activeSession.audio.frame(frame, bar.chord, activeSession.next % 16, time, activeSession.sixteenth, activeSession.groove);
-            }
-            activeSession.next++;
-          }
-          syncPosition(activeSession);
-        } catch (cause) {
-          stop();
-          setError(cause instanceof Error ? cause.message : 'Audio playback failed.');
-        }
-      };
-      schedule();
-      if (sessionRef.current === activeSession) activeSession.timer = window.setInterval(schedule, 25);
+      schedule(activeSession);
+      if (sessionRef.current === activeSession) {
+        activeSession.timer = window.setInterval(() => schedule(activeSession), 25);
+      }
       return sessionRef.current === activeSession;
     } catch (cause) {
       if (session && sessionRef.current !== session) return false;
@@ -180,7 +224,42 @@ export function useImprovTransport(plan: ImprovPlan, bpm: number, groove: Improv
       if (mountedRef.current) setError(cause instanceof Error ? cause.message : 'Audio could not start.');
       return false;
     }
-  }, [plan, bpm, groove, closePreview, stop, syncPosition]);
+  }, [plan, bpm, groove, roundLimit, closePreview, stop, schedule]);
+
+  const start = useCallback(() => startAt(startBar), [startAt, startBar]);
+
+  const restart = useCallback(() => {
+    stop();
+    setStartSelection(undefined);
+    return startAt(0);
+  }, [startAt, stop]);
+
+  const seek = useCallback((bar: number) => {
+    if (!Number.isInteger(bar) || bar < 0 || bar >= plan.bars.length || document.hidden) return;
+    if (statusRef.current === 'idle') {
+      closePreview();
+      setStartSelection({ plan, bar });
+      return;
+    }
+    const session = sessionRef.current;
+    if (!session?.started || session.plan !== plan) return;
+    const now = session.audio.context.currentTime;
+    const elapsed = timeAt(session, now);
+    const completed = roundsAt(session, ticksAt(session, elapsed));
+    if (completed >= session.loopLimit) {
+      stop();
+      return;
+    }
+    session.audio.cutVoices(now);
+    session.completed = completed;
+    session.spent += Math.max(0, elapsed);
+    session.firstStep = bar * BAR_STEPS;
+    session.downbeat = now + SEEK_LEAD;
+    session.next = 0;
+    session.countIn = false;
+    session.endStep = partialLoop(session) + (session.loopLimit - completed) * plan.frames.length;
+    schedule(session);
+  }, [plan, closePreview, schedule, stop]);
 
   const preview = useCallback((midi: number) => {
     if (statusRef.current !== 'idle' || document.hidden || !Number.isFinite(midi)) return;
@@ -235,7 +314,7 @@ export function useImprovTransport(plan: ImprovPlan, bpm: number, groove: Improv
 
   useEffect(() => {
     stop();
-  }, [plan, bpm, groove, stop]);
+  }, [plan, bpm, groove, roundLimit, stop]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -245,5 +324,5 @@ export function useImprovTransport(plan: ImprovPlan, bpm: number, groove: Improv
     };
   }, [stop]);
 
-  return { status, step, rounds, seconds, error, start, stop, preview };
+  return { status, step, startBar, rounds, seconds, error, start, stop, restart, seek, preview };
 }

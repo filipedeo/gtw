@@ -13,6 +13,7 @@ const AudioControls: React.FC = React.memo(() => {
   } = useAudioStore();
 
   const audioInitialized = useRef(false);
+  const previousDroneConfig = useRef(droneConfig);
 
   const ensureAudioInit = async () => {
     if (!audioInitialized.current) {
@@ -32,22 +33,10 @@ const AudioControls: React.FC = React.memo(() => {
     }
   };
 
-  // Only stop drone on unmount — metronome lives in always-mounted ToolsToolbar
+  // The drone stays active when its controls close. Only restart it on a config change.
   useEffect(() => {
-    return () => {
-      if (useAudioStore.getState().isDroneActive) {
-        stopDrone();
-        useAudioStore.getState().setDroneActive(false);
-      }
-    };
-  }, []);
-
-  // Update drone when config changes
-  useEffect(() => {
-    if (isDroneActive) {
-      stopDrone();
-      startDrone(droneConfig);
-    }
+    if (previousDroneConfig.current !== droneConfig && isDroneActive) void startDrone(droneConfig);
+    previousDroneConfig.current = droneConfig;
   }, [droneConfig, isDroneActive]);
 
   const noteOptions = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -92,12 +81,13 @@ const AudioControls: React.FC = React.memo(() => {
           {/* Note Selection */}
           <div>
             <label className="block text-sm mb-2" style={{ color: 'var(--text-secondary)' }}>Note</label>
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Drone note">
               {noteOptions.map(note => (
                 <button
                   key={note}
                   onClick={() => setDroneConfig({ note })}
-                  className={`px-2 py-1 rounded text-sm font-medium transition-all min-w-[36px] ${
+                  aria-pressed={droneConfig.note === note}
+                  className={`px-2 py-1 rounded text-sm font-medium transition-all min-w-[44px] min-h-[44px] ${
                     droneConfig.note === note ? 'btn-primary' : ''
                   }`}
                   style={droneConfig.note !== note ? {
@@ -115,11 +105,12 @@ const AudioControls: React.FC = React.memo(() => {
           {/* Octave Selection */}
           <div>
             <label className="block text-sm mb-2" style={{ color: 'var(--text-secondary)' }}>Octave</label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Drone octave">
               {[1, 2, 3, 4].map(oct => (
                 <button
                   key={oct}
                   onClick={() => setDroneConfig({ octave: oct })}
+                  aria-pressed={droneConfig.octave === oct}
                   className={`px-4 py-2 rounded-lg font-medium transition-all ${
                     droneConfig.octave === oct ? 'btn-primary' : ''
                   }`}
@@ -138,11 +129,12 @@ const AudioControls: React.FC = React.memo(() => {
           {/* Waveform Selection */}
           <div>
             <label className="block text-sm mb-2" style={{ color: 'var(--text-secondary)' }}>Waveform</label>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Drone waveform">
               {(['sine', 'triangle', 'sawtooth', 'square'] as const).map(wave => (
                 <button
                   key={wave}
                   onClick={() => setDroneConfig({ waveform: wave })}
+                  aria-pressed={droneConfig.waveform === wave}
                   className={`px-3 py-2 rounded-lg font-medium transition-all text-sm capitalize ${
                     droneConfig.waveform === wave ? 'btn-primary' : ''
                   }`}

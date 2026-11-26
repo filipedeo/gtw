@@ -12,6 +12,7 @@ import Fretboard from './Fretboard';
 import DisplayModeToggle from './DisplayModeToggle';
 import PracticeRating from './PracticeRating';
 import CollapsibleSection from './CollapsibleSection';
+import ExerciseControlGroup from './ExerciseControlGroup';
 import ScaleNotesDisplay from './ScaleNotesDisplay';
 
 interface ChordScaleExerciseProps {
@@ -189,7 +190,7 @@ const ChordScaleExercise: React.FC<ChordScaleExerciseProps> = ({ exercise }) => 
     return (
       <div className="space-y-6">
         {/* Key Selection */}
-        <CollapsibleSection title="Key" defaultOpen={true}>
+        <ExerciseControlGroup label="Key">
           <div className="flex flex-wrap gap-1">
             {KEYS.map((key) => (
               <button
@@ -207,7 +208,7 @@ const ChordScaleExercise: React.FC<ChordScaleExerciseProps> = ({ exercise }) => 
               </button>
             ))}
           </div>
-        </CollapsibleSection>
+        </ExerciseControlGroup>
 
         {/* Exercise Instructions */}
         <div className="p-4 rounded-lg" style={{ backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--accent-primary)' }}>
@@ -244,7 +245,7 @@ const ChordScaleExercise: React.FC<ChordScaleExerciseProps> = ({ exercise }) => 
   return (
     <div className="space-y-6">
       {/* Key Selection */}
-      <CollapsibleSection title="Key" defaultOpen={true}>
+      <ExerciseControlGroup label="Key">
         <div className="flex flex-wrap gap-1">
           {KEYS.map((key) => (
             <button
@@ -262,7 +263,7 @@ const ChordScaleExercise: React.FC<ChordScaleExerciseProps> = ({ exercise }) => 
             </button>
           ))}
         </div>
-      </CollapsibleSection>
+      </ExerciseControlGroup>
 
       {/* Chord Info */}
       <div className="p-4 rounded-lg" style={{ backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--accent-primary)' }}>
@@ -292,7 +293,7 @@ const ChordScaleExercise: React.FC<ChordScaleExerciseProps> = ({ exercise }) => 
       )}
 
       {/* Scale Selection */}
-      <CollapsibleSection title="Scale Options" defaultOpen={true}>
+      <ExerciseControlGroup label="Scale Options">
         <div className="space-y-2">
           {pairing.scales.map((scale) => (
             <button
@@ -311,7 +312,7 @@ const ChordScaleExercise: React.FC<ChordScaleExerciseProps> = ({ exercise }) => 
             </button>
           ))}
         </div>
-      </CollapsibleSection>
+      </ExerciseControlGroup>
 
       {/* Current Scale Info */}
       {currentScaleInfo && (

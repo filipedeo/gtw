@@ -1,27 +1,22 @@
 import React, { useEffect, useRef, useCallback } from 'react';
-import Fretboard from './Fretboard';
-import ProgressDashboard from './ProgressDashboard';
 import AudioControls from './AudioControls';
 import SettingsPanel from './SettingsPanel';
-import ErrorBoundary from './ErrorBoundary';
 import { Button } from './ui';
-import { XIcon, TargetIcon, MusicIcon, VolumeIcon, ChevronRightIcon } from './icons';
+import { XIcon, TargetIcon, MusicIcon, ChevronRightIcon } from './icons';
 import { useGuitarStore } from '../stores/guitarStore';
-import { useExerciseStore } from '../stores/exerciseStore';
-import { useBreakpoint } from '../hooks/useBreakpoint';
+import { INSTRUMENT_STRING_COUNTS } from '../types/guitar';
 
 interface MobileDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectTool: (tool: 'tuner' | 'metronome') => void;
   onOpenPlanner: () => void;
+  onOpenPracticeTools: () => void;
 }
 
-const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose, onSelectTool, onOpenPlanner }) => {
+const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose, onSelectTool, onOpenPlanner, onOpenPracticeTools }) => {
   const drawerRef = useRef<HTMLDivElement>(null);
   const { instrument, stringCount, setStringCount, setInstrument } = useGuitarStore();
-  const { currentExercise } = useExerciseStore();
-  const { isMobile } = useBreakpoint();
 
   // Focus trap
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -94,7 +89,7 @@ const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose, onSelectTo
       {/* Drawer panel */}
       <div
         ref={drawerRef}
-        className="relative w-full max-w-md h-full overflow-y-auto drawer-slide-in bg-surface"
+        className="relative w-[calc(100%_-_24px)] max-w-md h-full overflow-y-auto drawer-slide-in bg-surface"
       >
         <div className="p-4">
           {/* Header */}
@@ -133,67 +128,13 @@ const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose, onSelectTo
                 <MusicIcon size={18} /> Metronome
               </Button>
             </div>
-            <Button variant="secondary" onClick={onOpenPlanner} className="mt-2 w-full">
+            <Button variant="secondary" onClick={onOpenPracticeTools} className="mt-2 w-full"
+              aria-haspopup="dialog" aria-controls="practice-tools">Practice tools</Button>
+            <Button variant="secondary" onClick={onOpenPlanner} className="mt-2 w-full"
+              aria-haspopup="dialog" aria-controls="practice-tools">
               Open session planner
             </Button>
           </section>
-
-          {/* Fretboard section */}
-          <section className="mb-6">
-            <h3 className="text-xs font-semibold uppercase tracking-wider mb-2 text-fg-muted">
-              Fretboard
-            </h3>
-            <div className="card p-3">
-              <ErrorBoundary>
-                <Fretboard />
-              </ErrorBoundary>
-              {isMobile && (
-                <p className="text-xs mt-2 text-center text-fg-muted">
-                  Rotate to landscape for a larger view
-                </p>
-              )}
-            </div>
-          </section>
-
-          {/* Progress */}
-          <section className="mb-6">
-            <h3 className="text-xs font-semibold uppercase tracking-wider mb-2 text-fg-muted">
-              Progress
-            </h3>
-            <ErrorBoundary>
-              <ProgressDashboard showSessionPlanner={false} />
-            </ErrorBoundary>
-          </section>
-
-          {/* Exercise Info */}
-          {currentExercise && (
-            <section className="mb-6">
-              <h3 className="text-xs font-semibold uppercase tracking-wider mb-2 text-fg-muted">
-                Exercise Info
-              </h3>
-              <div className="card p-3">
-                <p className="font-semibold text-sm mb-1 text-fg-strong">
-                  {currentExercise.title}
-                </p>
-                <p className="text-sm text-fg">
-                  {currentExercise.description}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <span className="inline-flex items-center text-[length:var(--fs-2xs)] px-2 py-1 rounded-[var(--rad-sm)] bg-accent text-on-accent">
-                    Difficulty: {currentExercise.difficulty}/5
-                  </span>
-                  <span className="inline-flex items-center text-[length:var(--fs-2xs)] px-2 py-1 rounded-[var(--rad-sm)] bg-success text-white">
-                    {currentExercise.type}
-                  </span>
-                  {currentExercise.audioRequired && (
-                    <span className="inline-flex items-center gap-1 text-[length:var(--fs-2xs)] px-2 py-1 rounded-[var(--rad-sm)] bg-warning text-white">
-                      <VolumeIcon size={12} /> Audio
-                    </span>
-                  )}
-                </div>
-              </div>
-            </section>
-          )}
 
           {/* Audio Controls */}
           <section className="mb-6">
@@ -224,18 +165,14 @@ const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose, onSelectTo
               <Button
                 variant="secondary"
                 onClick={() => {
-                  if (instrument === 'guitar') {
-                    setStringCount(stringCount === 6 ? 7 : 6);
-                  } else {
-                    const bassOptions = [4, 5, 6] as const;
-                    const idx = bassOptions.indexOf(stringCount as 4 | 5 | 6);
-                    setStringCount(bassOptions[(idx + 1) % bassOptions.length]);
-                  }
+                  const options = INSTRUMENT_STRING_COUNTS[instrument];
+                  const next = (options.findIndex(option => option === stringCount) + 1) % options.length;
+                  setStringCount(options[next]);
                 }}
-                className="flex-1 font-mono"
+                className="flex-1"
                 aria-label={`Currently ${stringCount}-string ${instrument}. Click to change string count.`}
               >
-                {stringCount}s {instrument}
+                {stringCount}-string {instrument}
               </Button>
               <Button
                 variant="secondary"

@@ -17,13 +17,14 @@ const DisplayModeToggle: React.FC<DisplayModeToggleProps> = React.memo(({ compac
   ];
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       {!compact && (
         <span className="text-xs text-fg-muted">Display:</span>
       )}
       <SegmentedControl
         ariaLabel="Display mode"
         compact={compact}
+        className="max-w-full flex-wrap"
         value={displayMode}
         onChange={setDisplayMode}
         options={modes.map((mode) => ({

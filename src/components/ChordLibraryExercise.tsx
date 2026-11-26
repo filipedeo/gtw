@@ -1,3 +1,4 @@
+import { ignoresExerciseShortcut } from '../utils/exerciseShortcuts';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Exercise } from '../types/exercise';
 import { Card, Button, Select, Chip } from './ui';
@@ -188,14 +189,12 @@ const ChangeTrainer: React.FC = () => {
     };
   }, []);
 
-  // Spacebar = record a change while running; also starts when idle.
+  // Space records a change while the drill runs.
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.code !== 'Space') return;
+      if (e.code !== 'Space' || phaseRef.current !== 'running' || ignoresExerciseShortcut(e)) return;
       e.preventDefault();
-      if (phaseRef.current === 'running') {
-        recordChange();
-      }
+      recordChange();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);

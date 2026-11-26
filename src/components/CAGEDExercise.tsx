@@ -13,6 +13,7 @@ import ActiveRecallPanel from './ActiveRecallPanel';
 import { useActiveRecall } from '../hooks/useActiveRecall';
 import { PlayIcon, StopIcon, MusicIcon } from './icons';
 import CollapsibleSection from './CollapsibleSection';
+import ExerciseControlGroup from './ExerciseControlGroup';
 
 interface CAGEDExerciseProps {
   exercise: Exercise;
@@ -263,7 +264,7 @@ const CAGEDExercise: React.FC<CAGEDExerciseProps> = ({ exercise }) => {
       </div>
 
       {/* Key Selection */}
-      <CollapsibleSection title="Key" defaultOpen={true}>
+      <ExerciseControlGroup label="Key">
         <div className="flex flex-wrap gap-1">
           {KEYS.map(key => (
             <button
@@ -281,7 +282,7 @@ const CAGEDExercise: React.FC<CAGEDExerciseProps> = ({ exercise }) => {
             </button>
           ))}
         </div>
-      </CollapsibleSection>
+      </ExerciseControlGroup>
 
       {/* Shape Info */}
       <CollapsibleSection title="Shape Info" defaultOpen={true}>

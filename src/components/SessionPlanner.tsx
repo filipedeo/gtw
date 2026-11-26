@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useProgressStore } from '../stores/progressStore';
 import { useExerciseStore } from '../stores/exerciseStore';
 import { useGuitarStore } from '../stores/guitarStore';
@@ -21,7 +21,11 @@ interface PlanItem {
 
 const UNDO_TIMEOUT_MS = 5000;
 
-const SessionPlanner: React.FC = () => {
+interface SessionPlannerProps {
+  onPractice: () => void;
+}
+
+const SessionPlanner: React.FC<SessionPlannerProps> = ({ onPractice }) => {
   const [selectedTime, setSelectedTime] = useState<TimePreset | null>(null);
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
   const [plan, setPlan] = useState<PlanItem[]>([]);
@@ -30,6 +34,7 @@ const SessionPlanner: React.FC = () => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [removedItem, setRemovedItem] = useState<{ item: PlanItem; index: number } | null>(null);
   const [undoTimerId, setUndoTimerId] = useState<ReturnType<typeof setTimeout> | null>(null);
+  const planHeading = useRef<HTMLHeadingElement>(null);
 
   const { instrument } = useGuitarStore();
   const { progress, getNextReviews } = useProgressStore();
@@ -234,9 +239,7 @@ const SessionPlanner: React.FC = () => {
     } else {
       setCurrentExercise(exercise);
     }
-    requestAnimationFrame(() => {
-      document.querySelector('[data-exercise-container]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
+    onPractice();
   };
 
   const handleStartSession = () => {
@@ -281,37 +284,12 @@ const SessionPlanner: React.FC = () => {
   };
 
   return (
-    <div className="card">
-      <h3 className="font-semibold mb-3" style={{ color: 'var(--text-primary)' }}>
-        Session Planner
+    <section aria-labelledby="session-planner-title">
+      <h3 id="session-planner-title" className="font-semibold mb-3" style={{ color: 'var(--text-primary)' }}>
+        Session planner
       </h3>
 
-      {/* Category filter chips */}
-      <div className="flex flex-wrap gap-1.5 mb-3">
-        {allCategories.map((cat) => {
-          const enabled = enabledCategories.has(cat.type);
-          return (
-            <button
-              key={cat.type}
-              className="px-2 py-1 phone-touch rounded-full text-xs font-medium transition-all"
-              style={{
-                backgroundColor: enabled ? 'var(--accent-subtle-bg)' : 'var(--surface-sunken)',
-                color: enabled ? 'var(--accent)' : 'var(--text-muted)',
-                border: `1px solid ${enabled ? 'var(--accent)' : 'transparent'}`,
-                opacity: enabled ? 1 : 0.6,
-              }}
-              onClick={() => toggleCategory(cat.type)}
-              aria-pressed={enabled}
-              aria-label={`${enabled ? 'Disable' : 'Enable'} ${cat.label} exercises`}
-              title={enabled ? `Remove ${cat.label} from plan` : `Add ${cat.label} to plan`}
-            >
-              {cat.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Time selection */}
+      <h4 className="mb-2 text-sm font-medium text-fg">Session length</h4>
       <div className="flex gap-2 mb-4" role="group" aria-label="Session duration">
         {(['15', '30', '60'] as TimePreset[]).map((preset) => (
           <button
@@ -337,6 +315,7 @@ const SessionPlanner: React.FC = () => {
       {/* Generated plan */}
       {plan.length > 0 && (
         <div className="space-y-2">
+          <h4 ref={planHeading} tabIndex={-1} className="text-sm font-medium text-fg">Your plan</h4>
           {/* Plan header */}
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
@@ -346,6 +325,21 @@ const SessionPlanner: React.FC = () => {
               {totalTime} min total
             </p>
           </div>
+          {/* Start session button */}
+          {!sessionActive && (
+            <button type="button"
+              className="w-full mt-3 py-2.5 px-4 rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2"
+              style={{
+                backgroundColor: 'var(--accent-primary)',
+                color: 'white',
+              }}
+              onClick={handleStartSession}
+              aria-label="Start practice session"
+            >
+              <span aria-hidden="true">&#9654;</span>
+              Start session
+            </button>
+          )}
 
           {/* Progress bar */}
           <div
@@ -453,7 +447,7 @@ const SessionPlanner: React.FC = () => {
             {plan.map((item, index) => (
               <li
                 key={item.exercise.id}
-                className="flex items-center gap-2 p-2.5 rounded-lg transition-all cursor-pointer group"
+                className="flex items-center gap-2 p-2 rounded-lg"
                 style={{
                   backgroundColor: item.completed
                     ? 'rgba(16, 185, 129, 0.08)'
@@ -462,24 +456,17 @@ const SessionPlanner: React.FC = () => {
                   borderBottom: index < plan.length - 1 ? '1px solid var(--border-color)' : 'none',
                   boxShadow: sessionActive && index === safeIndex ? '0 0 0 2px var(--accent-primary)' : 'none',
                 }}
-                onClick={() => handleItemClick(index)}
-                role="button"
-                aria-label={`${item.exercise.title} - ${item.timeMinutes} minutes${item.completed ? ' (completed)' : ''}. Click to open exercise.`}
               >
-                {/* Checkbox */}
-                <button
-                  className="flex-shrink-0 w-5 h-5 phone-touch-sq rounded border-2 flex items-center justify-center transition-all"
+                <button type="button"
+                  className="flex-shrink-0 w-5 h-5 phone-touch-sq rounded border-2 flex items-center justify-center transition-colors"
                   style={{
                     borderColor: item.completed
                       ? 'var(--success)'
                       : 'var(--border-strong)',
                     backgroundColor: item.completed ? 'var(--success)' : 'transparent',
                   }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    togglePlanItem(index);
-                  }}
-                  aria-label={`Mark ${item.exercise.title} as ${item.completed ? 'incomplete' : 'complete'}`}
+                  onClick={() => togglePlanItem(index)}
+                  aria-label={`${item.exercise.title} complete`}
                   aria-checked={item.completed}
                   role="checkbox"
                 >
@@ -499,44 +486,36 @@ const SessionPlanner: React.FC = () => {
                   aria-hidden="true"
                 />
 
-                {/* Content */}
-                <div className="flex-1 min-w-0">
-                  <p
-                    className="text-sm font-medium truncate"
-                    style={{
-                      color: item.completed ? 'var(--text-muted)' : 'var(--text-primary)',
-                      textDecoration: item.completed ? 'line-through' : 'none',
-                    }}
-                  >
-                    {item.exercise.title}
-                  </p>
-                  <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    {item.categoryLabel}
-                  </p>
-                </div>
+                <button type="button" className="group flex flex-1 min-w-0 items-center justify-between gap-2 py-2 text-left min-h-[var(--target-min)] rounded"
+                  onClick={() => handleItemClick(index)} aria-current={sessionActive && index === safeIndex ? 'step' : undefined}>
+                  <span className="grid min-w-0 gap-0.5">
+                    <span className="text-sm font-medium break-words group-hover:underline"
+                      style={{
+                        color: item.completed ? 'var(--text-muted)' : 'var(--text-primary)',
+                        textDecoration: item.completed ? 'line-through' : undefined,
+                      }}
+                    >
+                      {item.exercise.title}
+                    </span>
+                    <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                      {item.categoryLabel}
+                    </span>
+                  </span>
 
-                {/* Time */}
-                <span
-                  className="flex-shrink-0 text-xs font-mono px-1.5 py-0.5 rounded"
-                  style={{
-                    backgroundColor: 'var(--accent-subtle-bg)',
-                    color: 'var(--accent)',
-                  }}
-                >
-                  {item.timeMinutes}m
-                </span>
+                  <span className="flex-shrink-0 text-xs font-mono px-1.5 py-0.5 rounded"
+                    style={{ backgroundColor: 'var(--accent-subtle-bg)', color: 'var(--accent)' }}>
+                    {item.timeMinutes}m
+                  </span>
+                </button>
 
                 {/* Remove button */}
-                <button
-                  className="flex-shrink-0 w-6 h-6 phone-touch-sq rounded flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                <button type="button"
+                  className="flex-shrink-0 w-6 h-6 phone-touch-sq rounded flex items-center justify-center transition-colors hover:brightness-110"
                   style={{
                     backgroundColor: 'rgba(239, 68, 68, 0.1)',
                     color: 'var(--error)',
                   }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    removePlanItem(index);
-                  }}
+                  onClick={() => removePlanItem(index)}
                   aria-label={`Remove ${item.exercise.title} from plan`}
                   title="Remove from plan"
                 >
@@ -545,49 +524,47 @@ const SessionPlanner: React.FC = () => {
               </li>
             ))}
           </ul>
-
-          {/* Start session button */}
-          {!sessionActive && (
-            <button
-              className="w-full mt-3 py-2.5 px-4 rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2"
-              style={{
-                backgroundColor: 'var(--accent-primary)',
-                color: 'white',
-              }}
-              onClick={handleStartSession}
-              aria-label="Start practice session"
-            >
-              <span aria-hidden="true">&#9654;</span>
-              Start Session
-            </button>
-          )}
-
-          {/* Regenerate button */}
-          {selectedTime && (
-            <button
-              className="w-full mt-1 py-1.5 px-4 rounded-lg text-xs transition-all flex items-center justify-center gap-1"
-              style={{
-                backgroundColor: 'transparent',
-                color: 'var(--text-muted)',
-                border: '1px solid var(--border-color)',
-              }}
-              onClick={() => generatePlan(selectedTime)}
-              aria-label="Regenerate practice plan"
-            >
-              <span aria-hidden="true">&#8635;</span>
-              Regenerate Plan
-            </button>
-          )}
         </div>
       )}
 
-      {/* Empty state */}
-      {!selectedTime && (
-        <p className="text-sm text-center py-4" style={{ color: 'var(--text-muted)' }}>
-          Select exercise types above, then pick a session length
-        </p>
+      <h4 className="mt-4 mb-1 text-sm font-medium text-fg">Exercise categories</h4>
+      <p id="session-planner-category-help" className="mb-2 text-xs text-fg-muted">
+        Choose which categories to include in your next plan.
+      </p>
+      <div className="flex flex-wrap gap-1.5 mb-3" role="group" aria-label="Categories in plan" aria-describedby="session-planner-category-help">
+        {allCategories.map((cat) => {
+          const enabled = enabledCategories.has(cat.type);
+          return (
+            <button type="button"
+              key={cat.type}
+              className="px-2 py-1 phone-touch rounded-full text-xs font-medium transition-colors disabled:cursor-not-allowed"
+              style={{
+                backgroundColor: enabled ? 'var(--accent-subtle-bg)' : 'var(--surface-sunken)',
+                color: enabled ? 'var(--accent)' : 'var(--text-muted)',
+                border: `1px solid ${enabled ? 'var(--accent)' : 'transparent'}`,
+                opacity: enabled ? 1 : 0.6,
+              }}
+              onClick={() => toggleCategory(cat.type)}
+              aria-pressed={enabled}
+              disabled={enabled && enabledCategories.size === 1}
+              aria-label={`${cat.label} exercises`}
+              title={`Include ${cat.label} exercises in the plan`}
+            >
+              {cat.label}
+            </button>
+          );
+        })}
+      </div>
+      {selectedTime && (
+        <button type="button" className="btn-secondary w-full text-sm"
+          onClick={() => {
+            generatePlan(selectedTime);
+            requestAnimationFrame(() => planHeading.current?.focus());
+          }} aria-label="Regenerate practice plan">
+          Regenerate plan
+        </button>
       )}
-    </div>
+    </section>
   );
 };
 

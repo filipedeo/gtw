@@ -14,6 +14,7 @@ import PracticeRating from './PracticeRating';
 import ActiveRecallPanel from './ActiveRecallPanel';
 import { useActiveRecall } from '../hooks/useActiveRecall';
 import CollapsibleSection from './CollapsibleSection';
+import ExerciseControlGroup from './ExerciseControlGroup';
 import ScaleNotesDisplay from './ScaleNotesDisplay';
 
 interface ThreeNPSExerciseProps {
@@ -252,7 +253,7 @@ const ThreeNPSExercise: React.FC<ThreeNPSExerciseProps> = ({ exercise }) => {
   return (
     <div className="space-y-6">
       {/* Mode / Pattern Selection */}
-      <CollapsibleSection title="Mode / Pattern" defaultOpen={true}>
+      <ExerciseControlGroup label="Mode / Pattern">
         <div className="pt-1">
           <div className="flex flex-wrap gap-2">
             {MODES.map((mode, idx) => (
@@ -272,10 +273,10 @@ const ThreeNPSExercise: React.FC<ThreeNPSExerciseProps> = ({ exercise }) => {
             ))}
           </div>
         </div>
-      </CollapsibleSection>
+      </ExerciseControlGroup>
 
       {/* Key Selection */}
-      <CollapsibleSection title="Key" defaultOpen={true}>
+      <ExerciseControlGroup label="Key">
         <div className="flex flex-wrap gap-1 pt-1">
           {KEYS.map((key) => (
             <button
@@ -293,7 +294,7 @@ const ThreeNPSExercise: React.FC<ThreeNPSExerciseProps> = ({ exercise }) => {
             </button>
           ))}
         </div>
-      </CollapsibleSection>
+      </ExerciseControlGroup>
 
       {/* Scale Notes Display */}
       <ScaleNotesDisplay

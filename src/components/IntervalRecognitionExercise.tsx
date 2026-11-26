@@ -1,3 +1,4 @@
+import { ignoresExerciseShortcut } from '../utils/exerciseShortcuts';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Exercise } from '../types/exercise';
 import { FretPosition } from '../types/guitar';
@@ -65,10 +66,12 @@ function getTargetIntervalsForDifficulty(difficulty: number): typeof INTERVALS {
 
 const IntervalRecognitionExercise: React.FC<IntervalRecognitionExerciseProps> = ({ exercise }) => {
   const { stringCount, tuning, setHighlightedPositions, clearHighlights } = useGuitarStore();
+  const [showFeedback, setShowFeedback] = useState(false);
   const { score, questionNumber, isActive, recordAnswer, scorePercentage } = useExercise({
     exerciseId: exercise.id,
     exerciseType: exercise.type,
     totalQuestions: 10,
+    showingFeedback: showFeedback,
   });
   const [challengeEnabled, setChallengeEnabled] = useState(false);
   const challenge = useChallengeMode({ exerciseId: exercise.id });
@@ -79,7 +82,6 @@ const IntervalRecognitionExercise: React.FC<IntervalRecognitionExerciseProps> = 
   const [options, setOptions] = useState<typeof INTERVALS>([]);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
-  const [showFeedback, setShowFeedback] = useState(false);
   const [playDirection, setPlayDirection] = useState<'ascending' | 'descending'>('ascending');
 
   // Keep a ref to handleAnswer so keyboard handler always uses latest version
@@ -94,6 +96,7 @@ const IntervalRecognitionExercise: React.FC<IntervalRecognitionExerciseProps> = 
   // Keyboard shortcut handler for answer selection (1, 2, 3, 4 keys)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (ignoresExerciseShortcut(e)) return;
       if (!isActive || selectedAnswer !== null) return;
 
       const keyMap: { [key: string]: number } = {
@@ -209,16 +212,8 @@ const IntervalRecognitionExercise: React.FC<IntervalRecognitionExerciseProps> = 
   generateQuestionRef.current = generateQuestion;
 
   useEffect(() => {
-    if (isActive) {
-      generateQuestionRef.current();
-    } else {
-      clearHighlights();
-    }
-
-    return () => {
-      clearHighlights();
-    };
-  }, [isActive, clearHighlights]);
+    if (isActive) generateQuestionRef.current();
+  }, [isActive]);
 
   // Cancel pending timers and silence audio on unmount so notes don't ring
   // after navigation and next-question timers can't re-schedule audio.
@@ -228,9 +223,10 @@ const IntervalRecognitionExercise: React.FC<IntervalRecognitionExerciseProps> = 
       isMountedRef.current = false;
       timeoutsRef.current.forEach(t => clearTimeout(t));
       timeoutsRef.current = [];
+      clearHighlights();
       stopAllNotes();
     };
-  }, []);
+  }, [clearHighlights]);
 
   const handlePlayAgain = () => {
     if (!rootPosition || !targetPosition) return;

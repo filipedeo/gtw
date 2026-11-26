@@ -4,19 +4,23 @@ Interactive guitar theory practice app with fretboard visualization, ear trainin
 
 ## Exercises & Practice
 
+Use **Find exercises** from Practice or Improv Studio. Search by exercise name or topic. To open **Chord-tone progression**, type `chord tone progression` and select the Improv Studio result.
+
 ### Improv Studio
 
 Open **Improv Studio** to play along on a standard six-string guitar. The studio shows what to play and when; it does not listen to or grade your guitar.
 
 Select **How to play** next to the exercise picker for the steps and cues for the current preset.
 
-- **Chord targets** — Learn a triad, land on its notes in order or at random, and time your arrival for beat 3. Practise V and iii separately, combine them, then try I.
-- **Rhythm and phrasing** — Echo rhythms with your own notes, copy a melody, or improvise within play, hold, and rest cues.
-- **Neck navigation** — Practise all five pentatonic positions, restrict the phrase to two or three strings, connect positions, and move on a callout.
-- **Lick starters and colour** — Extend original motifs, shift or transfer them, resolve to chord tones, and try chord-specific colour notes.
-- **Free play and comparison** — Choose an original synthesized groove, key, and tempo. Record two takes under the same settings. Play back, download, or delete either take. Takes stay in the browser.
+- **Chord targets** — Start with one marked landing, add a second on beat 3, choose a chord tone, or find one by ear. Restrict practice to a string pair or rotate pairs.
+- **Rhythm and phrasing** — Echo rhythms with your own notes, copy a melody, or use multi-bar play, hold, and rest cues. Notation shows where phrases cross bar lines.
+- **Neck navigation** — Use the current and next shape outlines, shared notes, and connector cues. Zoom out for the whole neck or enter fullscreen to focus on the exercise.
+- **Motifs and colour** — Start an original motif on any beat. Use its tab to transfer it to another box or resolve it over the next chord. Explore chord tones, extensions, the added 2, and the blues b5.
+- **Practice and comparison** — Choose a groove, harmony, key, and tempo. Set a loop goal, rate the drill, or compare two microphone takes. Takes and progress stay in the browser.
 
 Chord numerals refer to the parent major key. For example, A minor pentatonic goes with C major here: V is G, iii is Em, and I is C.
+
+Open **Loop arrangement** and select a bar to set the starting point or jump there during playback. Only uninterrupted passes from bar 1 count toward a loop goal. **Restart** and microphone takes always begin at bar 1. Use **Backing volume** to adjust the app level separately from your device volume.
 
 ### Fretboard & Scales
 - **Note identification** — Timed fretboard note quizzes at 3 difficulty levels (first position, full neck, extended range)
@@ -42,11 +46,14 @@ Chord numerals refer to the parent major key. For example, A minor pentatonic go
 - **Parallel mode comparison** — Compare all 7 modes from the same root
 
 ### Tools
-- **Session planner** — Auto-generated practice plans for 15/30/60 min sessions with category filtering, weighted exercise selection (spaced repetition, weak areas, least practiced), and drag-to-reorder; runs as a guided tracker that steps through the plan (exercise N of M) with next/previous controls
+- **Practice tools** — Open the learning path, session planner, or progress without moving the exercise. Audio-only exercises also offer a fretboard reference.
+- **Session planner** — Under **Practice tools → Plan**, pick a 15-, 30-, or 60-minute session. Open, complete, or remove each exercise separately. Choose categories for the next plan before you regenerate it.
 - **Practice timer** — Elapsed time tracking with optional target alerts
 - **Metronome** — BPM control with +/- steppers and tap tempo, adjustable volume, selectable time signatures, accent on the first beat, and an in-panel visual beat indicator
 - **Guitar tuner** — Chromatic tuner using microphone input with pitch detection
 - **Progress dashboard** — Spaced repetition (SM-2), streaks, weak area detection, exercise history
+
+Click or tap outside Settings, Tuner, or Metronome to close the panel. The metronome keeps playing until you stop it.
 
 ### Fretboard
 - Canvas-based rendering, 6/7-string support
