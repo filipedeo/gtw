@@ -14,6 +14,8 @@ Open **Improv Studio** to play along on a standard six-string guitar. The studio
 
 Select **How to play** next to the exercise picker for the steps and cues for the current preset.
 
+Use **Set the scene** and **Backing track** to configure the session. On desktop, both panels sit to the right of the neck. On narrower screens or in fullscreen, they sit below it.
+
 - **Chord targets** — Start with one marked landing, add a second on beat 3, choose a chord tone, or find one by ear. Restrict practice to a string pair or rotate pairs.
 - **Rhythm and phrasing** — Echo rhythms with your own notes, copy a melody, or use multi-bar play, hold, and rest cues. Notation shows where phrases cross bar lines.
 - **Neck navigation** — Use the current and next shape outlines, shared notes, and connector cues. Zoom out for the whole neck or enter fullscreen to focus on the exercise.
@@ -132,7 +134,8 @@ src/
    - State management via Zustand stores, no prop drilling
    - Styling via Tailwind utility classes and CSS custom properties (theme-aware)
 3. Run `npx tsc --noEmit && npx vitest run && npx vite build` to verify
-4. Open a pull request
+4. For layout changes, inspect the full page in a browser on both sides of each affected breakpoint. Check relative panel placement, not just horizontal overflow. In windowed Studio, **Set the scene** starts beside the neck at 1100 CSS pixels and below it at 1099.
+5. Open a pull request
 
 ## Design Documents
 

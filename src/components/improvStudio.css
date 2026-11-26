@@ -251,8 +251,8 @@
     align-items: start;
   }
   .improv-studio > * { grid-column: 1 / -1; }
-  .improv-studio > .improv-stage-panel { grid-column: 1; }
-  .improv-studio > .improv-controls {
+  .improv-studio > .neck-panel { grid-column: 1; }
+  .improv-studio:not(:fullscreen) > .improv-controls {
     grid-column: 2;
     grid-template-columns: minmax(0, 1fr);
     margin-top: 0;
