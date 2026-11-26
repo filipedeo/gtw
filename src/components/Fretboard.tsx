@@ -182,20 +182,27 @@ export default function Fretboard({
         onKeyDown={interactive ? handleKey : undefined}
         onBlur={interactive ? () => setCursor(null) : undefined}>
         {[...notes].map(([key, { position, kind }]) => {
-          const hidden = shouldHide(key);
-          if (hidden && kind !== 'note') return null;
-          const { name, chroma } = describeNote(position);
-          const isRoot = chroma !== -1 && chroma === rootChroma && kind !== 'secondary';
-          const isActive = clicked && positionKey(clicked) === key;
-          const variant = hidden ? 'target' : isActive ? 'active' : isRoot ? 'root' : kind;
-          const label = hidden ? '?' : rootSpelling && chroma !== -1 && displayMode !== 'notes'
-            ? getDegreeLabel(rootSpelling, name, (chroma - rootChroma + 12) % 12, displayMode) : name;
+          let variant: 'ghost' | 'secondary' | 'note' | 'target' | 'active' | 'root' = kind;
+          let label: string | null = null;
+          if (shouldHide(key)) {
+            if (kind === 'note') {
+              variant = 'target';
+              label = '?';
+            }
+          } else {
+            const { name, chroma } = describeNote(position);
+            const isRoot = chroma !== -1 && chroma === rootChroma && kind !== 'secondary';
+            const isActive = clicked && positionKey(clicked) === key;
+            variant = isActive ? 'active' : isRoot ? 'root' : kind;
+            label = rootSpelling && chroma !== -1 && displayMode !== 'notes'
+              ? getDegreeLabel(rootSpelling, name, (chroma - rootChroma + 12) % 12, displayMode) : name;
+          }
           const x = noteX(position.fret);
           const y = stringY(position.string);
           return <g key={key} aria-hidden="true" transform={`translate(${x} ${y})`}>
             {variant === 'root' && <circle r={radius + 2} className="neck-root-ring" />}
             <circle r={kind === 'ghost' ? radius - 1 : radius} className={`neck-note neck-note--${variant}`} />
-            <text className="neck-note-label">{label}</text>
+            {label && <text className="neck-note-label">{label}</text>}
           </g>;
         })}
         {cursor && visible(cursor) && <rect className="neck-cursor"

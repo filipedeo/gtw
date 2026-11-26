@@ -61,6 +61,7 @@ The tuner and metronome open over the practice page without moving the exercise.
 - Shared guitar and bass neck visualization with fret numbers, string labels, and note markers
 - Standard, Drop D, and Drop A tuning presets (6- and 7-string); DADGAD and Open G presets (6-string); plus a custom per-string tuning editor
 - Display modes: note names (key/scale-aware enharmonic spelling), intervals, scale degrees
+- **Test yourself** hides pitch labels while keeping any adjacent pattern or full-neck dots in view.
 - In Practice, click a position to hear its note, or focus the neck and use the arrow keys and Enter. On narrow screens, scroll the neck sideways when needed.
 - Dark and light themes
 

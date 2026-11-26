@@ -58,6 +58,22 @@ describe('Fretboard aria-label masking (Note ID answer leak)', () => {
     expect(neck).not.toHaveAccessibleName(/E on string 4, fret 2/);
   });
 
+  it('keeps the adjacent pattern and full-neck dots without showing their pitches', () => {
+    useGuitarStore.setState({
+      highlightedPositions: [target],
+      secondaryHighlightedPositions: [{ string: 3, fret: 2 }],
+      showAllNotes: true,
+      rootNote: 'C',
+    });
+    render(<Fretboard interactive={false} hideNoteNames />);
+    const neck = screen.getByRole('img');
+    expect(neck.querySelectorAll('.neck-note--secondary')).toHaveLength(1);
+    expect(neck.querySelector('.neck-note--ghost')).toBeInTheDocument();
+    expect([...neck.querySelectorAll('.neck-note-label')].map(label => label.textContent)).toEqual(['?']);
+    expect(neck.querySelector('.neck-root-ring')).not.toBeInTheDocument();
+    expect(neck).not.toHaveAccessibleName(/A on string 3, fret 2/);
+  });
+
   it('reveals the note name once the position is locally revealed', () => {
     useGuitarStore.setState({
       highlightedPositions: [target],
