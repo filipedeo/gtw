@@ -327,10 +327,7 @@ const ChordScaleExercise: React.FC<ChordScaleExerciseProps> = ({ exercise }) => 
         </div>
       )}
 
-      {/* Embedded Fretboard */}
-      <div className="card p-4">
-        <Fretboard interactive={true} />
-      </div>
+      <Fretboard />
 
       {/* Controls Row */}
       <div className="flex flex-wrap items-center gap-4">

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { Chord } from 'tonal';
 import type { Exercise } from '../types/exercise';
 import {
@@ -27,11 +27,14 @@ import { useExerciseStore } from '../stores/exerciseStore';
 import ImprovTakes from './ImprovTakes';
 import { ImprovRhythm, ImprovTab } from './ImprovNotation';
 import { ImprovPractice } from './ImprovPractice';
+import CourseHeader from './CourseHeader';
+import { NeckGrid, NeckToolbar } from './NeckView';
 import './improvStudio.css';
 import PracticeRating from './PracticeRating';
 
 interface ImprovStudioProps {
   exercise: Exercise;
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
 type Overlay = ImprovMarkKind;
@@ -270,29 +273,18 @@ function Board({
   }
 
   return (
-    <svg ref={ref} className="improv-neck-svg" viewBox={`0 0 ${width} ${height}`} height={height} role="group" aria-label={`Six-string standard-tuned guitar neck, frets ${firstFret} to ${boardEnd}`}>
-      <rect x={left} y={top - 12} width={boardWidth} height={boardHeight + 24} rx="10" className="improv-neck-surface" />
-      {strings.length < 6 && strings.map(string =>
-        <rect key={string} x={left + 2} y={yAt(string) - 10} width={boardWidth - 4} height="20" className="improv-string-band" />,
-      )}
-      {connector && <rect x={left + 2} y={yAt(connector) - 6} width={boardWidth - 4} height="12" rx="6" className="improv-connector-band" />}
-      {nextGuide && outline(nextGuide, 'improv-shape-outline is-next')}
-      {nextGuide && outline(guide, 'improv-shape-outline is-current')}
-      {Array.from({ length: boardEnd - boardStart + 1 }, (_, index) => {
-        const fret = boardStart + index;
-        return <g key={fret}>
-          {fret >= 0 && <line x1={xAt(fret)} y1={top - 10} x2={xAt(fret)} y2={height - bottom + 10} className={fret === 0 ? 'improv-neck-nut' : 'improv-neck-fret'} />}
-          {fret >= firstFret && <text x={noteX(fret)} y={top - 21} className="improv-fret-number" textAnchor="middle">{fret}</text>}
-          {fret >= firstFret && [3, 5, 7, 9, 12, 15, 17, 19, 21].includes(fret) && <circle cx={noteX(fret)} cy={top + boardHeight / 2} r="3" className="improv-neck-inlay" />}
-        </g>;
-      })}
-      {STANDARD_TUNING_LABELS.map((label, index) => {
-        const string = index + 1;
-        return <g key={string} className={strings.includes(string) ? undefined : 'improv-outside-band'}>
-          <line x1={left} y1={yAt(string)} x2={width - right} y2={yAt(string)} className="improv-neck-string" style={{ strokeWidth: 1 + index * 0.38 }} />
-          <text x="18" y={yAt(string) + 4} className="improv-tuning-label" textAnchor="middle">{label}</text>
-        </g>;
-      })}
+    <NeckGrid ref={ref} className="improv-neck-svg" width={width} height={height} left={left} right={width - right}
+      firstFret={firstFret} lastFret={boardEnd} strings={STANDARD_TUNING_LABELS} xAt={xAt} noteX={noteX}
+      rowY={row => yAt(row + 1)} activeRows={strings.map(string => string - 1)}
+      role="group" aria-label={`Six-string standard-tuned guitar neck, frets ${firstFret} to ${boardEnd}`}
+      underlay={<>
+        {strings.length < 6 && strings.map(string =>
+          <rect key={string} x={left + 2} y={yAt(string) - 10} width={boardWidth - 4} height="20" className="improv-string-band" />,
+        )}
+        {connector && <rect x={left + 2} y={yAt(connector) - 6} width={boardWidth - 4} height="12" rx="6" className="improv-connector-band" />}
+        {nextGuide && outline(nextGuide, 'improv-shape-outline is-next')}
+        {nextGuide && outline(guide, 'improv-shape-outline is-current')}
+      </>}>
       {overlays.has('path') && path.map((point, index) => {
         const next = path[index + 1];
         if (!next || point.fret < firstFret || point.fret > boardEnd || next.fret < firstFret || next.fret > boardEnd) return null;
@@ -308,23 +300,23 @@ function Board({
           {shared.has(id) && (mark.kind === 'scale'
             ? <path d="M0,-11 A11,11 0 0,1 0,11 Z" transform={`translate(${noteX(mark.fret)} ${yAt(mark.string)})`} className="improv-shared-note" />
             : <circle cx={noteX(mark.fret)} cy={yAt(mark.string)} r={mark.kind === 'target' ? 15 : 13} className="improv-shared-ring" />)}
-          <text x={noteX(mark.fret)} y={yAt(mark.string) + 3.5} textAnchor="middle">{mark.note}</text>
+          <text x={noteX(mark.fret)} y={yAt(mark.string)} className="neck-note-label">{mark.note}</text>
         </g>;
       })}
       {upcomingNote && upcomingNote.fret >= firstFret && upcomingNote.fret <= firstFret + fretCount && <g className="improv-upcoming-note" pointerEvents="none">
         <circle cx={noteX(upcomingNote.fret)} cy={yAt(upcomingNote.string)} r="14" />
-        <text x={noteX(upcomingNote.fret)} y={yAt(upcomingNote.string) + 3} textAnchor="middle">{upcomingNote.note}</text>
+        <text x={noteX(upcomingNote.fret)} y={yAt(upcomingNote.string)} className="neck-note-label">{upcomingNote.note}</text>
       </g>}
       {activeNote && activeNote.fret >= firstFret && activeNote.fret <= firstFret + fretCount && <g className="improv-active-note" pointerEvents="none">
         <circle cx={noteX(activeNote.fret)} cy={yAt(activeNote.string)} r="16" />
-        <text x={noteX(activeNote.fret)} y={yAt(activeNote.string) + 4} textAnchor="middle">{activeNote.note}</text>
+        <text x={noteX(activeNote.fret)} y={yAt(activeNote.string)} className="neck-note-label">{activeNote.note}</text>
       </g>}
       {visibleMarks.size === 0 && !activeNote && !upcomingNote && <text x={width / 2} y={height / 2} textAnchor="middle" className="improv-board-empty">No notes in this view</text>}
-    </svg>
+    </NeckGrid>
   );
 }
 
-const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
+const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise, headingRef }) => {
   const preset = useMemo(
     () => IMPROV_PRESETS.find((item) => item.exercise.id === exercise.id),
     [exercise.id],
@@ -485,47 +477,29 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
   };
 
   return <section ref={studioRef} className="improv-studio" aria-labelledby="improv-exercise-title">
-    <header className="improv-studio-header">
-      <div className="improv-title-group">
-        <span className="improv-kicker">{preset?.group ?? 'Improv Studio'} <i /> Difficulty {exercise.difficulty} / 5</span>
-        <h2 id="improv-exercise-title">{exercise.title}</h2>
-        <p>{exercise.description}</p>
-      </div>
-      <div className="improv-exercise-picker">
-        <label htmlFor="improv-exercise-picker">Exercise</label>
-        <button type="button" className="improv-help-button" aria-haspopup="dialog" popoverTarget="improv-play-guide">
-          <span aria-hidden="true">?</span> How to play
-        </button>
-        <select id="improv-exercise-picker" value={exercise.id} disabled={locked} onChange={event => selectExercise(event.target.value)}>
-          {GROUPS.map(group => <optgroup key={group} label={group}>
-            {IMPROV_PRESETS.filter(item => item.group === group).map(({ exercise: item }) =>
-              <option key={item.id} value={item.id}>{item.title}</option>,
-            )}
-          </optgroup>)}
-        </select>
-        {drill === 'target-ladder' && <label className="improv-ladder-level">
-          <span>Target level</span>
-          <select value={targetStage} disabled={locked} onChange={event => setTargetStage(event.target.value as ImprovTargetStage)}>
-            {TARGET_STAGES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-          </select>
-        </label>}
-      </div>
-      <section id="improv-play-guide" className="improv-play-guide" popover="auto" role="dialog" aria-labelledby="improv-guide-title">
-        <div className="improv-guide-header">
-          <h3 id="improv-guide-title">How to play: {exercise.title}</h3>
-          <button type="button" className="improv-guide-close" aria-label="Close how to play"
-            popoverTarget="improv-play-guide" popoverTargetAction="hide">
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
-        </div>
+    <CourseHeader workspace="Improv Studio" topic={preset?.group ?? 'Improv Studio'}
+      difficulty={exercise.difficulty} title={exercise.title} description={exercise.description}
+      headingId="improv-exercise-title" headingRef={headingRef} pickerId="improv-exercise-picker"
+      guide={<>
         {defaultsChanged && <p>These steps use the preset defaults. Follow the live cue for your selected settings.</p>}
         <p>{drill === 'free' ? 'Wait for the one-bar count-in before playing.'
           : 'Set a comfortable tempo. Press Start session and wait for the one-bar count-in.'}</p>
         <ol>{exercise.instructions.slice(1).map(step => <li key={step}>{step}</li>)}</ol>
-      </section>
-    </header>
+      </>}>
+      <select id="improv-exercise-picker" value={exercise.id} disabled={locked} onChange={event => selectExercise(event.target.value)}>
+        {GROUPS.map(group => <optgroup key={group} label={group}>
+          {IMPROV_PRESETS.filter(item => item.group === group).map(({ exercise: item }) =>
+            <option key={item.id} value={item.id}>{item.title}</option>,
+          )}
+        </optgroup>)}
+      </select>
+      {drill === 'target-ladder' && <label className="improv-ladder-level">
+        <span>Target level</span>
+        <select value={targetStage} disabled={locked} onChange={event => setTargetStage(event.target.value as ImprovTargetStage)}>
+          {TARGET_STAGES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>}
+    </CourseHeader>
     <div className="improv-performance">
       <div className="improv-current-cue">
         <span aria-live="polite">{status}</span>
@@ -550,9 +524,8 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
     </div>
     {transport.error && <p className="improv-audio-error" role="alert">{transport.error}</p>}
 
-    <section className="improv-stage-panel" aria-label="Guitar neck and playing timeline">
-      <div className="improv-stage-toolbar">
-        <div className="improv-stage-label"><span className="improv-live-dot" /> NECK VIEW <span className="improv-tuning-chip">STANDARD · E B G D A E</span></div>
+    <section className="neck-panel" aria-label="Guitar neck and playing timeline">
+      <NeckToolbar instrument="guitar" detail="Standard tuning">
         <div className="improv-stage-actions">
           <div className="improv-segment" role="group" aria-label="Neck zoom">
             {(['focus', 'wide', 'whole'] as const).map((mode) => <button key={mode} type="button" aria-pressed={zoom === mode} onClick={() => setZoom(mode)}>{mode === 'focus' ? 'Focus' : mode === 'wide' ? 'Wide' : 'Full neck'}</button>)}
@@ -566,7 +539,7 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
             </svg>
           </button>}
         </div>
-      </div>
+      </NeckToolbar>
       {fullscreenError && <p className="improv-fullscreen-error" role="status">Fullscreen is not available in this window.</p>}
       <div className="improv-cue-pair">
         <BarCue bar={activeBar} current beat={isPlaying ? beat : undefined} progress={beatProgress}
@@ -574,8 +547,8 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
         <BarCue bar={countIn ? activeBar : nextBar} current={false} position={countIn ? currentPosition : nextPosition}
           lookAhead={countIn ? undefined : moveCue} />
       </div>
-      <div className={`improv-board-wrap ${zoom !== 'focus' ? `is-${zoom}-neck` : ''}`} tabIndex={zoom === 'focus' ? undefined : 0}
-        role={zoom === 'focus' ? undefined : 'region'} aria-label={zoom === 'focus' ? undefined : 'Scrollable guitar neck'}>
+      <div className={`neck-scroll improv-board-wrap ${zoom !== 'focus' ? `is-${zoom}-neck` : ''}`} tabIndex={zoom === 'focus' ? undefined : 0}
+        data-neck-scroll role={zoom === 'focus' ? undefined : 'region'} aria-label={zoom === 'focus' ? undefined : 'Scrollable guitar neck'}>
         <Board marks={frame.marks} activeNote={activeNote} upcomingNote={upcomingNote} path={frame.path}
           overlays={overlays} firstFret={firstFret} fretCount={lastFret - firstFret} onPreview={transport.preview}
           interactive={!locked && !earOnly} guide={guide} nextGuide={compareShapes ? nextGuide : undefined} strings={strings} connector={connector} />
@@ -590,7 +563,7 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
         {plan.shapes.map(({ shape: value }) => <button key={value} type="button" aria-label={`Shape ${value}`} aria-pressed={frame.shape === value} disabled={locked} onClick={() => setShape(value)}>{value}</button>)}
         <span className="improv-position-caption">{(connector ? `${STRING_NAMES[connector - 1]} connector · ` : '') + `Frets ${guide.minFret}–${guide.maxFret}`}</span>
       </div>
-      {showLegend && <div className="improv-legend" id="improv-legend">
+      {showLegend && <div className="neck-legend improv-legend" id="improv-legend">
         <span><i className="legend-pentatonic" /> Current shape</span>
         {compareShapes && <><span><i className="legend-next-box" /> Next shape</span><span><i className="legend-shared" /> Shared note</span></>}
         {!earOnly && <><span><i className="legend-triad" /> Chord tone</span><span><i className="legend-target" /> Landing target</span>

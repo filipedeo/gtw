@@ -768,15 +768,11 @@ const ArpeggioExercise: React.FC<ArpeggioExerciseProps> = ({ exercise }) => {
         <DisplayModeToggle />
       </div>
 
-      {/* Fretboard */}
-      <div className="card p-4">
-        <Fretboard
-          interactive={true}
-          hideNoteNames={recall.hideNames}
-          revealedPositions={recall.revealed}
-          onNoteClick={recall.active ? recall.onFretClick : undefined}
-        />
-      </div>
+      <Fretboard
+        hideNoteNames={recall.hideNames}
+        revealedPositions={recall.revealed}
+        onNoteClick={recall.active ? recall.onFretClick : undefined}
+      />
 
       {/* Audio Controls */}
       <div className="flex gap-3 flex-wrap">

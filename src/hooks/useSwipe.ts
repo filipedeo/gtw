@@ -16,13 +16,17 @@ export function useSwipe(
 
     let startX = 0;
     let startY = 0;
+    let ignored = false;
 
     const handleTouchStart = (e: TouchEvent) => {
+      ignored = e.target instanceof Element && !!e.target.closest('[data-neck-scroll], select, button, input');
+      if (ignored) return;
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
     };
 
     const handleTouchEnd = (e: TouchEvent) => {
+      if (ignored) return;
       const endX = e.changedTouches[0].clientX;
       const endY = e.changedTouches[0].clientY;
       const deltaX = endX - startX;

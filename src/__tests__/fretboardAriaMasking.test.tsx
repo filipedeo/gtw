@@ -1,14 +1,10 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import Fretboard from '../components/Fretboard';
 import { useGuitarStore } from '../stores/guitarStore';
 import { STANDARD_TUNINGS } from '../types/guitar';
 
-// A-1 residual (accessibility): the Note Identification target is visually
-// masked as "?" via the store's maskedPositions, but the canvas aria-label used
-// to still enumerate the target note by name (e.g. "E on string 4, fret 2"),
-// leaking the answer to screen-reader users. The aria-label must reuse the same
-// masking predicate the visible renderer uses to draw "?".
+// A masked answer must stay hidden in both the neck drawing and its accessible name.
 describe('Fretboard aria-label masking (Note ID answer leak)', () => {
   // String index 2, fret 2 on standard 6-string tuning is D3 + 2 = E,
   // rendered as "string 4" (stringCount - string). Mirrors the reported leak.
@@ -45,17 +41,21 @@ describe('Fretboard aria-label masking (Note ID answer leak)', () => {
     const openG = { string: 3, fret: 0 };
     useGuitarStore.setState({ highlightedPositions: [openG], maskedPositions: [openG] });
     render(<Fretboard interactive={false} />);
-    const drawnLabels = () => {
-      const { results } = vi.mocked(HTMLCanvasElement.prototype.getContext).mock;
-      const context = results[results.length - 1].value as CanvasRenderingContext2D;
-      return vi.mocked(context.fillText).mock.calls.map(([text]) => text);
-    };
+    const drawnLabels = () => [...screen.getByRole('img').querySelectorAll('text')].map(label => label.textContent);
     expect(drawnLabels()).toContain('?');
     expect(drawnLabels()).not.toContain('G');
 
     act(() => useGuitarStore.setState({ maskedPositions: [] }));
     expect(drawnLabels()).toContain('G');
     expect(drawnLabels()).not.toContain('?');
+  });
+
+  it('keeps recall labels hidden even without a global mask', () => {
+    useGuitarStore.setState({ highlightedPositions: [target] });
+    render(<Fretboard interactive={false} hideNoteNames />);
+    const neck = screen.getByRole('img');
+    expect(neck).toHaveAccessibleName(/\? on string 4, fret 2/);
+    expect(neck).not.toHaveAccessibleName(/E on string 4, fret 2/);
   });
 
   it('reveals the note name once the position is locally revealed', () => {

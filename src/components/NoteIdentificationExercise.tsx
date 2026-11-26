@@ -249,14 +249,7 @@ const NoteIdentificationExercise: React.FC<NoteIdentificationExerciseProps> = ({
         </div>
       </div>
 
-      {/* Embedded Fretboard for this exercise */}
-      <div className="card p-4">
-        <Fretboard 
-          interactive={false}
-          hideNoteNames={true}
-          revealedPositions={revealedPositions}
-        />
-      </div>
+      <Fretboard interactive={false} hideNoteNames revealedPositions={revealedPositions} />
 
       {/* Question */}
       <div className="text-center">

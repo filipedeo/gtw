@@ -1,27 +1,11 @@
-/**
- * Windowed fretboard coordinate transform (visual-overhaul plan §3).
- *
- * The fretboard used to hardcode a fret-0 origin: the nut sat at the left edge
- * and every X was expressed from there. To zoom to the active region we thread a
- * visible window `[startFret..endFret]` through the geometry instead.
- *
- * The transform is deliberately expressed in "wire units" so that it reduces
- * EXACTLY to the legacy fret-0 formulas when `startFret === 0`:
- *   leftPos  = 0,  nutWidth = NUT_WIDTH,  originX = PADDING_X + NUT_WIDTH
- *   xAtPos(p) = originX + p * FRET_WIDTH
- * which matches the original wire / inlay / note / reverse-map math. This keeps
- * the existing fretboardClick tests (which mirror the fret-0 math) green and
- * leaves the explore / reference board pixel-identical.
- */
+/** Practice neck geometry and the reverse map used by pointer input. */
 
 export const FB_CONST = {
   STRING_SPACING: 32,
-  NUT_WIDTH: 10,
-  PADDING_X: 50,
-  PADDING_Y: 45,
-  FW_MIN: 40,
-  FW_MAX_FULL: 60, // full board (startFret === 0)
-  FW_MAX_ZOOM: 92, // zoomed in (fewer columns) — lets circles grow
+  NUT_WIDTH: 28,
+  PADDING_X: 40,
+  PADDING_Y: 32,
+  FW_MIN: 26,
 } as const;
 
 /** Minimum comfortable window width (columns) so a 2-fret shape isn't absurdly zoomed. */
@@ -71,30 +55,21 @@ export function computeWindow({
   const originX = FB_CONST.PADDING_X + nutWidth;
   const visibleCols = Math.max(1, endFret - leftPos);
 
-  // Full board keeps the legacy 60px cap; zoomed views let frets (and circles)
-  // grow up to ~92px so a tight region reads clearly, especially on phone.
-  const fwMax = startFret === 0
-    ? FB_CONST.FW_MAX_FULL
-    : Math.min(FB_CONST.FW_MAX_ZOOM, FB_CONST.FW_MAX_FULL + (12 - visibleCols) * 4);
   const available = containerWidth - FB_CONST.PADDING_X * 2 - nutWidth;
-  const fretWidth = Math.max(FB_CONST.FW_MIN, Math.min(fwMax, available / visibleCols));
+  const fretWidth = Math.max(FB_CONST.FW_MIN, available / visibleCols);
 
   const canvasWidth = FB_CONST.PADDING_X * 2 + nutWidth + visibleCols * fretWidth;
 
-  // String spacing + note radius. Full board keeps the legacy 32px spacing and
-  // 13px radius so the explore board stays pixel-identical. When zoomed, the
-  // vertical cell grows with the horizontal one so circles read clearly AND can
-  // never collide: the radius is derived from the smaller cell dimension and is
-  // always well under stringSpacing / 2.
+  // Keep markers inside their cells even when the neck scrolls on a phone.
   let stringSpacing: number;
   let noteRadius: number;
   if (startFret === 0) {
     stringSpacing = FB_CONST.STRING_SPACING;
-    noteRadius = 13;
+    noteRadius = Math.min(13, Math.floor(fretWidth * .44));
   } else {
-    stringSpacing = Math.round(Math.max(38, Math.min(58, fretWidth * 0.6)));
+    stringSpacing = Math.round(Math.max(34, Math.min(44, fretWidth * .6)));
     const cell = Math.min(fretWidth, stringSpacing);
-    noteRadius = Math.round(Math.max(isMobile ? 16 : 15, Math.min(24, cell * 0.38)));
+    noteRadius = Math.round(Math.min(isMobile ? 15 : 16, cell * .42));
   }
 
   const canvasHeight = FB_CONST.PADDING_Y * 2 + stringSpacing * (stringCount - 1);
@@ -134,8 +109,8 @@ export function xAtPos(win: FretWindowGeometry, p: number): number {
  *   else floor((x - PADDING_X - NUT_WIDTH) / FRET_WIDTH) + 1
  */
 export function fretAtX(win: FretWindowGeometry, x: number): number {
-  if (x < FB_CONST.PADDING_X) return -1;
-  if (x <= win.originX) return 0; // nut zone (only when startFret === 0)
+  if (x < FB_CONST.PADDING_X || x >= win.canvasWidth - FB_CONST.PADDING_X) return -1;
+  if (win.nutWidth > 0 && x <= win.originX) return 0;
   const col = (x - win.originX) / win.fretWidth;
   const fret = Math.floor(col) + 1 + win.leftPos;
   if (fret > win.endFret) return -1;
@@ -177,7 +152,7 @@ export function computeFretWindow({
   minWindow = MIN_WINDOW,
 }: ComputeFretWindowInput): FretWindowRange {
   if (showAllNotes || positions.length === 0) {
-    return { startFret: 0, endFret: effectiveFretCount };
+    return { startFret: 0, endFret: showAllNotes ? fretCount : effectiveFretCount };
   }
 
   let minF = Infinity;

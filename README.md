@@ -6,6 +6,8 @@ Interactive guitar theory practice app with fretboard visualization, ear trainin
 
 Use **Find exercises** from Practice or Improv Studio. Search by exercise name or topic. To open **Chord-tone progression**, type `chord tone progression` and select the Improv Studio result.
 
+In **Practice**, use the grouped exercise picker or narrow it to a topic. Use the arrows to move through the current list. Both workspaces use **How to play** for exercise instructions and the same neck view for note positions.
+
 ### Improv Studio
 
 Open **Improv Studio** to play along on a standard six-string guitar. The studio shows what to play and when; it does not listen to or grade your guitar.
@@ -56,10 +58,10 @@ Open **Loop arrangement** and select a bar to set the starting point or jump the
 The tuner and metronome open over the practice page without moving the exercise. Click or tap outside Settings, Tuner, or Metronome to close the panel. The metronome keeps playing until you stop it.
 
 ### Fretboard
-- Canvas-based rendering, 6/7-string support
+- Shared guitar and bass neck visualization with fret numbers, string labels, and note markers
 - Standard, Drop D, and Drop A tuning presets (6- and 7-string); DADGAD and Open G presets (6-string); plus a custom per-string tuning editor
 - Display modes: note names (key/scale-aware enharmonic spelling), intervals, scale degrees
-- Click any position to hear the note
+- In Practice, click a position to hear its note, or focus the neck and use the arrow keys and Enter. On narrow screens, scroll the neck sideways when needed.
 - Dark and light themes
 
 ## Tech Stack

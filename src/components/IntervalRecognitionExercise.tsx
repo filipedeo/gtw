@@ -310,10 +310,7 @@ const IntervalRecognitionExercise: React.FC<IntervalRecognitionExerciseProps> = 
         <DisplayModeToggle compact />
       </div>
 
-      {/* Fretboard */}
-      <div className="card p-4">
-        <Fretboard interactive={false} />
-      </div>
+      <Fretboard interactive={false} />
 
       {/* Question */}
       <div className="text-center">

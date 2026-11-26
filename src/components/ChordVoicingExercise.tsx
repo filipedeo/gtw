@@ -630,15 +630,11 @@ const ChordVoicingExercise: React.FC<ChordVoicingExerciseProps> = ({ exercise })
         </div>
       </div>
 
-      {/* Fretboard */}
-      <div className="card p-4">
-        <Fretboard
-          interactive={true}
-          hideNoteNames={recall.hideNames}
-          revealedPositions={recall.revealed}
-          onNoteClick={recall.active ? recall.onFretClick : undefined}
-        />
-      </div>
+      <Fretboard
+        hideNoteNames={recall.hideNames}
+        revealedPositions={recall.revealed}
+        onNoteClick={recall.active ? recall.onFretClick : undefined}
+      />
 
       {/* Play Button */}
       <div className="flex gap-3 items-center">

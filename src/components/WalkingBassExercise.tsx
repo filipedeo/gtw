@@ -469,15 +469,11 @@ const WalkingBassExercise: React.FC<WalkingBassExerciseProps> = ({ exercise }) =
         <DisplayModeToggle />
       </div>
 
-      {/* Fretboard */}
-      <div className="card p-4">
-        <Fretboard
-          interactive={true}
-          hideNoteNames={recall.hideNames}
-          revealedPositions={recall.revealed}
-          onNoteClick={recall.active ? recall.onFretClick : undefined}
-        />
-      </div>
+      <Fretboard
+        hideNoteNames={recall.hideNames}
+        revealedPositions={recall.revealed}
+        onNoteClick={recall.active ? recall.onFretClick : undefined}
+      />
 
       {/* Practice Tips */}
       <CollapsibleSection title="Practice Tips" defaultOpen={false}>

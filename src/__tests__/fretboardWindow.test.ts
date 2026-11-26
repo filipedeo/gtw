@@ -113,9 +113,9 @@ describe('fretboardWindow: window computation', () => {
   const fc = 22;
   const eff = 12;
 
-  it('showAllNotes -> full board', () => {
-    const r = computeFretWindow({ positions: [{ fret: 5 }, { fret: 7 }], fretCount: fc, effectiveFretCount: eff, showAllNotes: true });
-    expect(r).toEqual({ startFret: 0, endFret: eff });
+  it('shows the whole neck when all notes are visible, including targets above the default phone range', () => {
+    const r = computeFretWindow({ positions: [{ fret: 18 }], fretCount: fc, effectiveFretCount: eff, showAllNotes: true });
+    expect(r).toEqual({ startFret: 0, endFret: fc });
   });
 
   it('empty positions -> full board', () => {

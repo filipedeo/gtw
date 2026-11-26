@@ -34,6 +34,7 @@ const EMBEDDED_FRETBOARD_TYPES = new Set<string>([
   'caged-system',
   'three-nps',
   'pentatonic',
+  'note-speed',
   'jam-mode',
   'bass-technique',
   'arpeggio',
@@ -207,8 +208,8 @@ function App() {
   }
 
   const practiceToolsButton = (
-    <Button variant="secondary" aria-haspopup="dialog" aria-controls="practice-tools"
-      onClick={event => openPracticeTools(lastPracticeView.current, event.currentTarget)}>Practice tools</Button>
+    <button type="button" className="workspace-action workspace-action--quiet" aria-haspopup="dialog" aria-controls="practice-tools"
+      onClick={event => openPracticeTools(lastPracticeView.current, event.currentTarget)}>Practice tools</button>
   )
 
   // The stop control unmounts with the drone, so focus moves to whichever
@@ -311,7 +312,7 @@ function App() {
       />
 
       <main className="shell-main">
-        <nav className={`shell-space-nav${isImprovStudio ? ' shell-space-nav--studio' : ''}`} aria-label="Practice spaces">
+        <nav className="shell-space-nav" aria-label="Practice spaces">
           {isImprovStudio ? (
             <button ref={workspaceActionRef} type="button" className="workspace-action workspace-action--quiet" onClick={handleExitImprovStudio}>
               <span aria-hidden="true">←</span> Back to practice
@@ -324,21 +325,16 @@ function App() {
           <button ref={finderButtonRef} type="button" className="workspace-action workspace-action--quiet workspace-action--find"
             aria-haspopup="dialog" aria-expanded={finderOpen} disabled={!exercises.length}
             onClick={() => { setActivePanel(null); setFinderOpen(true) }}>Find exercises</button>
-          {isImprovStudio ? practiceToolsButton : (
+          {!isImprovStudio && (
             <button ref={workspaceActionRef} type="button" className="workspace-action workspace-action--studio" onClick={handleOpenImprovStudio} aria-label="Open Improv Studio">
               <span><span className="workspace-action-extra">Open </span>Improv Studio</span> <span aria-hidden="true">↗</span>
             </button>
           )}
+          {practiceToolsButton}
         </nav>
 
         <section ref={practiceSectionRef} id="practice" className="practice-workspace">
-          {!isImprovStudio && (
-            <div className="practice-heading">
-              <h2 ref={practiceHeadingRef} tabIndex={-1}>Practice</h2>
-              {practiceToolsButton}
-            </div>
-          )}
-          <ExerciseContainer />
+          <ExerciseContainer exerciseHeadingRef={practiceHeadingRef} />
         </section>
 
         {activePanel === 'settings' && (

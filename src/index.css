@@ -108,21 +108,6 @@
      deferred to Phase 2 because ~120 out-of-scope components use them as solid
      fills with white text (a light-green/amber fill would fail contrast). */
 
-  /* §1.2 Fretboard palette (folded from fretboardTheme.ts; light) */
-  --fb-surface: #efe7db;
-  --fb-edge: #d8cbb6;
-  --fb-fret: #b8bcc4;
-  --fb-string: #6b7280;
-  --fb-inlay: #cbb78f;
-  --fb-fret-number: #3b2f1c;
-  --fb-note-root: #dc2626;
-  --fb-note-scale: #2563eb;
-  --fb-note-chord: #0ea5e9;
-  --fb-note-characteristic: #d97706;
-  --fb-note-target: #2563eb;              /* hollow question-target ring stroke */
-  --fb-note-target-fill: var(--surface);  /* ring interior fill (distinct from inlays) */
-  --fb-note-ghost: rgba(100, 116, 139, 0.28);
-
   /* §1.3 Typography scale (size / line-height) */
   --fs-2xs: 11px;  --lh-2xs: 16px;
   --fs-xs: 12px;   --lh-xs: 18px;
@@ -235,21 +220,6 @@
   --accent-secondary-subtle-bg: rgba(126, 231, 135, 0.14);
   /* Ambient blue depth glow behind the app shell. */
   --app-glow: rgba(110, 168, 254, 0.06);
-
-  /* Fretboard palette (dark) — harmonised with the layered panels. */
-  --fb-surface: #0b131d;
-  --fb-edge: #060b12;
-  --fb-fret: #33455a;
-  --fb-string: #8595a8;
-  --fb-inlay: #24313f;
-  --fb-fret-number: #7f8fa3;
-  --fb-note-root: #f0787b;
-  --fb-note-scale: #6ea8fe;
-  --fb-note-chord: #38bdf8;
-  --fb-note-characteristic: #fbbf24;
-  --fb-note-target: #9cc4ff;
-  /* --fb-note-target-fill inherits var(--surface) (dark #0e1620) */
-  --fb-note-ghost: rgba(159, 176, 195, 0.24);
 
   /* Elevation (dark) — soft, diffuse; a hairline inset top highlight adds a
      subtle "lit-from-above" sheen on raised surfaces. */
@@ -472,15 +442,6 @@ input[type="checkbox"] {
   background-color: var(--text-subtle);
   border: 2px solid transparent;
   background-clip: padding-box;
-}
-
-/* Fretboard container */
-.fretboard-container {
-  width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 1rem 0;
-  scrollbar-width: thin;
 }
 
 /* Animations */

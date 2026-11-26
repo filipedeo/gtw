@@ -1,0 +1,40 @@
+.course-header { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 352px); gap: 12px 24px; align-items: center; margin-bottom: 14px; }
+.course-title { min-width: 0; }
+.course-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--text-muted); font-size: 11px; font-weight: 700; }
+.course-space { color: var(--accent); text-transform: uppercase; letter-spacing: .1em; }
+.course-meta span:not(:first-child)::before { content: '·'; margin-right: 8px; color: var(--text-muted); }
+.course-title h2 { margin: 4px 0 6px; color: var(--text-strong); font-size: clamp(29px, 4.4vw, 48px); font-weight: 730; letter-spacing: -.05em; line-height: 1.06; }
+.course-title p { margin: 0; color: var(--text-muted); font-size: 14px; line-height: 1.45; }
+.course-picker { display: grid; gap: 6px; min-width: 0; padding: 8px 10px 10px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--surface); color: var(--text-muted); font-size: 12px; font-weight: 650; }
+.course-picker-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline-start: 1px; }
+.course-picker select { width: 100%; min-width: 0; min-height: 44px; padding-inline: 10px; border: 1px solid var(--border-strong); border-radius: var(--rad-md); background-color: var(--surface); color: var(--text-strong); font-size: 14px; }
+.course-picker select:disabled { opacity: .75; }
+.course-help { anchor-name: --course-help; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding-inline: 8px; border: 1px solid var(--border-subtle); border-radius: var(--rad-md); background: var(--surface); color: var(--text-strong); font-size: 12px; font-weight: 650; cursor: pointer; }
+.course-help:hover { border-color: var(--accent); }
+.course-help span { display: inline-grid; width: 16px; height: 16px; place-items: center; border: 1px solid currentColor; border-radius: 50%; color: var(--accent); font-size: 11px; }
+.course-guide { position: fixed; inset: 0; margin: auto; width: min(calc(100% - 24px), 460px); height: fit-content; max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; padding: 8px 16px 16px; border: 1px solid var(--border-strong); border-radius: var(--rad-lg); background: var(--surface); color: var(--text); box-shadow: var(--elev-3); font-size: 14px; line-height: 1.45; }
+.course-guide-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.course-guide-close { display: grid; width: 44px; height: 44px; flex: none; place-items: center; border: 0; border-radius: var(--rad-md); background: transparent; color: var(--text-strong); cursor: pointer; }
+.course-guide-close:hover { background: var(--surface-sunken); }
+.course-guide h3 { margin: 0; color: var(--text-strong); font-size: 14px; font-weight: 700; }
+.course-guide p { margin: 6px 0; }
+.course-guide ol { display: grid; gap: 6px; margin: 8px 0 0; padding-inline-start: 1.25rem; list-style: decimal; }
+.practice-picker-nav { display: flex; align-items: end; justify-content: space-between; gap: 8px; }
+.practice-topic { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.practice-topic select { font-size: 12px; }
+.practice-steps { display: flex; align-items: center; gap: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.practice-steps button { min-width: 40px; }
+.practice-exercise-stage { min-height: 200px; min-width: 0; padding: clamp(10px, 1.5vw, 20px); border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--surface); box-shadow: var(--elev-1); }
+
+@supports (top: anchor(bottom)) {
+  @media (min-width: 768px) and (min-height: 640px) {
+    .course-guide { position-anchor: --course-help; inset: anchor(bottom) anchor(right) auto auto; margin: 8px 0; max-height: min(45dvh, 420px); position-try-fallbacks: flip-block; }
+  }
+}
+@media (max-width: 767px) {
+  .course-header { grid-template-columns: minmax(0, 1fr); }
+  .course-title h2 { font-size: 29px; }
+  .course-title p { font-size: 13px; }
+  .course-help { min-height: 44px; }
+  .course-guide { inset: auto 0 max(8px, env(safe-area-inset-bottom)); max-height: min(76dvh, 440px); width: calc(100% - 16px); }
+}

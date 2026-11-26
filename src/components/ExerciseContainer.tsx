@@ -1,13 +1,15 @@
-import React, { useEffect, useState, useMemo, useRef, lazy, Suspense } from 'react';
+import React, { useEffect, useState, useMemo, useRef, lazy, Suspense, type RefObject } from 'react';
 import { useExerciseStore } from '../stores/exerciseStore';
 import { useGuitarStore } from '../stores/guitarStore';
 import { useProgressStore } from '../stores/progressStore';
 import { getExercises, formatTypeLabel } from '../api/exercises';
+import type { Exercise } from '../types/exercise';
 import { useSwipe } from '../hooks/useSwipe';
 import LoadingSpinner from './LoadingSpinner';
 import ErrorBoundary from './ErrorBoundary';
-import { Button, Chip } from './ui';
-import { WrenchIcon, VolumeIcon, XIcon } from './icons';
+import { Button } from './ui';
+import { WrenchIcon } from './icons';
+import CourseHeader from './CourseHeader';
 
 // Lazy load exercise components for code splitting
 const NoteIdentificationExercise = lazy(() => import('./NoteIdentificationExercise'));
@@ -31,7 +33,7 @@ const NoteSpeedExercise = lazy(() => import('./NoteSpeedExercise'));
 const ChordLibraryExercise = lazy(() => import('./ChordLibraryExercise'));
 const RhythmExercise = lazy(() => import('./RhythmExercise'));
 
-const ExerciseContainer: React.FC = () => {
+const ExerciseContainer: React.FC<{ exerciseHeadingRef: RefObject<HTMLHeadingElement | null> }> = ({ exerciseHeadingRef }) => {
   const {
     exercises,
     currentExercise,
@@ -48,7 +50,6 @@ const ExerciseContainer: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const exerciseHeadingRef = useRef<HTMLHeadingElement>(null);
   const resultRef = useRef<HTMLElement>(null);
   const inStudio = currentExercise?.type === 'improv-studio';
   // Rhythm owns its round results. Quiz sessions share the result from useExercise.
@@ -62,35 +63,23 @@ const ExerciseContainer: React.FC = () => {
 
   const focusExerciseHeading = () => requestAnimationFrame(() => exerciseHeadingRef.current?.focus());
 
-  // Filter exercises by instrument first, then derive categories from that
-  const instrumentExercises = useMemo(() =>
-    exercises.filter(ex => {
-      const instruments = ex.instruments ?? ['guitar', 'bass'];
-      return instruments.includes(instrument);
-    }),
-    [exercises, instrument]
-  );
-
   const categories = useMemo(() => {
-    const seen = new Map<string, number>();
-    for (const ex of instrumentExercises) {
-      seen.set(ex.type, (seen.get(ex.type) ?? 0) + 1);
+    const groups = new Map<string, Exercise[]>();
+    for (const ex of exercises) {
+      if (ex.type === 'improv-studio' || (ex.instruments && !ex.instruments.includes(instrument))) continue;
+      const group = groups.get(ex.type);
+      if (group) group.push(ex);
+      else groups.set(ex.type, [ex]);
     }
-    return Array.from(seen.entries()).map(([type, count]) => ({
+    return Array.from(groups, ([type, items]) => ({
       type,
       label: formatTypeLabel(type),
-      count,
+      items: items.sort((a, b) => a.difficulty - b.difficulty),
     }));
-  }, [instrumentExercises]);
-
-  const filteredExercises = useMemo(() =>
-    selectedCategory === 'all'
-      ? instrumentExercises
-      : instrumentExercises
-          .filter(ex => ex.type === selectedCategory)
-          .sort((a, b) => a.difficulty - b.difficulty),
-    [instrumentExercises, selectedCategory]
-  );
+  }, [exercises, instrument]);
+  const allExercises = useMemo(() => categories.flatMap(group => group.items), [categories]);
+  const activeCategory = categories.find(group => group.type === selectedCategory);
+  const filteredExercises = activeCategory?.items ?? allExercises;
 
   // Calculate the current index within the filtered list
   const filteredIndex = useMemo(() => {
@@ -145,15 +134,9 @@ const ExerciseContainer: React.FC = () => {
       });
   };
 
-  // When instrument changes, reset to 'all' if current category is empty for new instrument
   useEffect(() => {
-    if (!inStudio && selectedCategory !== 'all') {
-      const hasExercises = instrumentExercises.some(ex => ex.type === selectedCategory);
-      if (!hasExercises) {
-        setSelectedCategory('all');
-      }
-    }
-  }, [inStudio, instrumentExercises, selectedCategory, setSelectedCategory]);
+    if (!inStudio && selectedCategory !== 'all' && !activeCategory) setSelectedCategory('all');
+  }, [inStudio, activeCategory, selectedCategory, setSelectedCategory]);
 
   // When category changes, if current exercise is not in filtered list, select first filtered exercise
   useEffect(() => {
@@ -171,23 +154,16 @@ const ExerciseContainer: React.FC = () => {
 
   // Navigate to next exercise within filtered list
   const goToNextFiltered = () => {
-    if (filteredIndex < filteredExercises.length - 1) {
+    if (filteredIndex >= 0 && filteredIndex < filteredExercises.length - 1) {
       setCurrentExercise(filteredExercises[filteredIndex + 1]);
     }
   };
 
   // Swipe navigation for mobile
   useSwipe(containerRef, {
-    onSwipeLeft: goToNextFiltered,
-    onSwipeRight: goToPreviousFiltered,
+    onSwipeLeft: inStudio ? undefined : goToNextFiltered,
+    onSwipeRight: inStudio ? undefined : goToPreviousFiltered,
   });
-
-  // Go to a specific exercise by its index in the filtered list
-  const goToFilteredExercise = (index: number) => {
-    if (index >= 0 && index < filteredExercises.length) {
-      setCurrentExercise(filteredExercises[index]);
-    }
-  };
 
   const renderExercise = () => {
     if (!currentExercise) {
@@ -288,7 +264,7 @@ const ExerciseContainer: React.FC = () => {
       <div className="improv-workspace" data-exercise-container>
         <ErrorBoundary key={currentExercise.id}>
           <Suspense fallback={<LoadingSpinner message="Loading Improv Studio..." />}>
-            <ImprovStudio exercise={currentExercise} />
+            <ImprovStudio exercise={currentExercise} headingRef={exerciseHeadingRef} />
           </Suspense>
         </ErrorBoundary>
       </div>
@@ -296,97 +272,45 @@ const ExerciseContainer: React.FC = () => {
   }
 
   return (
-    <div ref={containerRef} className="card" data-exercise-container>
-      {/* Category Filter */}
-      <div className="flex gap-2 mb-4 pb-4 border-b border-line overflow-x-auto sm:flex-wrap sm:overflow-x-visible">
-        <Chip
-          selected={selectedCategory === 'all'}
-          onClick={() => setSelectedCategory('all')}
-          className="phone-touch shrink-0"
-        >
-          All ({instrumentExercises.length})
-        </Chip>
-        {categories.map(cat => (
-          <Chip
-            key={cat.type}
-            selected={selectedCategory === cat.type}
-            onClick={() => setSelectedCategory(cat.type)}
-            className="phone-touch shrink-0"
-          >
-            {cat.label} ({cat.count})
-          </Chip>
-        ))}
-      </div>
-
-      {/* Exercise Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={goToPreviousFiltered}
-            disabled={filteredIndex <= 0}
-            className="btn-secondary whitespace-nowrap max-sm:px-3 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            ← Prev
-          </button>
-          <span className="text-sm px-2 sm:px-4 whitespace-nowrap text-fg-muted tabular-nums">
-            {filteredExercises.length > 0 ? filteredIndex + 1 : 0} / {filteredExercises.length}
-          </span>
-          <button
-            onClick={goToNextFiltered}
-            disabled={filteredIndex >= filteredExercises.length - 1}
-            className="btn-secondary whitespace-nowrap max-sm:px-3 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Next →
-          </button>
-        </div>
-        
-        {/* Exercise Selector Dropdown */}
-        <select
-          value={filteredIndex >= 0 ? filteredIndex : ''}
-          onChange={(e) => goToFilteredExercise(parseInt(e.target.value))} aria-label="Select exercise"
-          className="w-full sm:w-auto min-w-0 px-3 py-2 rounded-lg text-sm sm:max-w-[300px]"
-        >
-          {filteredExercises.map((ex, idx) => (
-            <option key={ex.id} value={idx}>
-              {ex.title}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Current Exercise Header */}
+    <div ref={containerRef} data-exercise-container>
       {currentExercise && (
-        <header className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <h2 ref={exerciseHeadingRef} tabIndex={-1} className="text-xl font-bold text-fg-strong">
-              {currentExercise.title}
-            </h2>
-            {currentExercise.instructions.length > 0 && (
-              <Button variant="secondary" aria-haspopup="dialog" popoverTarget="practice-exercise-instructions">Instructions</Button>
+        <CourseHeader workspace="Practice" topic={formatTypeLabel(currentExercise.type)}
+          difficulty={currentExercise.difficulty} title={currentExercise.title} description={currentExercise.description}
+          headingRef={exerciseHeadingRef} audio={currentExercise.audioRequired} pickerId="practice-exercise-picker"
+          guide={currentExercise.instructions.length > 0
+            ? <ol>{currentExercise.instructions.map((instruction, index) => <li key={index}>{instruction}</li>)}</ol>
+            : undefined}>
+          <select id="practice-exercise-picker" value={currentExercise.id}
+            onChange={event => {
+              const next = filteredExercises.find(exercise => exercise.id === event.target.value);
+              if (next) setCurrentExercise(next);
+            }}>
+            {(activeCategory ? [activeCategory] : categories).map(group =>
+              <optgroup key={group.type} label={group.label}>
+                {group.items.map(exercise => <option key={exercise.id} value={exercise.id}>{exercise.title}</option>)}
+              </optgroup>,
             )}
+          </select>
+          <div className="practice-picker-nav">
+            <div className="practice-topic">
+              <label htmlFor="practice-topic-picker">Topic</label>
+              <select id="practice-topic-picker" value={activeCategory?.type ?? 'all'} onChange={event => setSelectedCategory(event.target.value)}>
+                <option value="all">All topics ({allExercises.length})</option>
+                {categories.map(group => <option key={group.type} value={group.type}>{group.label} ({group.items.length})</option>)}
+              </select>
+            </div>
+            <div className="practice-steps" role="group" aria-label="Browse exercises">
+              <Button variant="secondary" iconOnly aria-label="Previous exercise" disabled={filteredIndex <= 0}
+                onClick={goToPreviousFiltered}><span aria-hidden="true">←</span></Button>
+              <span aria-label={`${filteredIndex + 1} of ${filteredExercises.length}`}>{filteredIndex + 1} / {filteredExercises.length}</span>
+              <Button variant="secondary" iconOnly aria-label="Next exercise" disabled={filteredIndex >= filteredExercises.length - 1}
+                onClick={goToNextFiltered}><span aria-hidden="true">→</span></Button>
+            </div>
           </div>
-          <p className="mt-1 text-fg">{currentExercise.description}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted">
-            <span>{formatTypeLabel(currentExercise.type)}</span>
-            <span>Difficulty {currentExercise.difficulty}/5</span>
-            {currentExercise.audioRequired && <span className="inline-flex items-center gap-1"><VolumeIcon size={14} /> Audio</span>}
-          </div>
-          {currentExercise.instructions.length > 0 && (
-            <section key={currentExercise.id} id="practice-exercise-instructions" className="exercise-guide"
-              popover="auto" role="dialog" aria-labelledby="practice-exercise-instructions-title">
-              <header>
-                <h3 id="practice-exercise-instructions-title">Instructions: {currentExercise.title}</h3>
-                <Button variant="ghost" iconOnly aria-label="Close instructions"
-                  popoverTarget="practice-exercise-instructions" popoverTargetAction="hide"><XIcon size={18} /></Button>
-              </header>
-              <ol>{currentExercise.instructions.map((instruction, idx) => <li key={idx}>{instruction}</li>)}</ol>
-            </section>
-          )}
-        </header>
+        </CourseHeader>
       )}
 
-      {/* Exercise Content */}
-      <div className="min-h-[200px]">
+      <div className="practice-exercise-stage">
         {/*
           Remount the active exercise whenever the fretboard config changes
           (instrument / string count / tuning). Exercises cache a generated

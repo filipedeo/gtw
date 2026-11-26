@@ -228,15 +228,11 @@ const ModalPracticeExercise: React.FC<ModalPracticeExerciseProps> = ({ exercise 
         </button>
       </div>
 
-      {/* Embedded Fretboard */}
-      <div className="card p-4">
-        <Fretboard
-          interactive={true}
-          hideNoteNames={recall.hideNames}
-          revealedPositions={recall.revealed}
-          onNoteClick={recall.active ? recall.onFretClick : undefined}
-        />
-      </div>
+      <Fretboard
+        hideNoteNames={recall.hideNames}
+        revealedPositions={recall.revealed}
+        onNoteClick={recall.active ? recall.onFretClick : undefined}
+      />
 
       {/* Display Options */}
       <div className="flex flex-wrap items-center gap-4">

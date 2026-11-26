@@ -514,15 +514,12 @@ const NoteSpeedExercise: React.FC<NoteSpeedExerciseProps> = ({ exercise }) => {
         </button>
       </div>
 
-      {/* Fretboard */}
-      <div className="card p-4">
-        <Fretboard
-          interactive={direction === 'locate-the-note'}
-          hideNoteNames={direction === 'name-the-note'}
-          revealedPositions={revealedPositions}
-          onNoteClick={(position) => handleFretClickRef.current(position)}
-        />
-      </div>
+      <Fretboard
+        interactive={direction === 'locate-the-note'}
+        hideNoteNames={direction === 'name-the-note'}
+        revealedPositions={revealedPositions}
+        onNoteClick={(position) => handleFretClickRef.current(position)}
+      />
 
       {/* Question prompt */}
       <div className="text-center">

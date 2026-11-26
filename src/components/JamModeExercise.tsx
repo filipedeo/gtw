@@ -385,16 +385,12 @@ const JamModeExercise: React.FC<JamModeExerciseProps> = ({ exercise }) => {
         </p>
       </CollapsibleSection>
 
-      {/* Fretboard */}
-      <div className="card p-4">
-        <Fretboard
-          interactive={true}
-          hideNoteNames={recall.hideNames}
-          revealedPositions={recall.revealed}
-          chordNoteSpellings={chordNoteSpellings}
-          onNoteClick={recall.active ? recall.onFretClick : undefined}
-        />
-      </div>
+      <Fretboard
+        hideNoteNames={recall.hideNames}
+        revealedPositions={recall.revealed}
+        chordNoteSpellings={chordNoteSpellings}
+        onNoteClick={recall.active ? recall.onFretClick : undefined}
+      />
 
       {/* Self-Assessment */}
       <ActiveRecallPanel recall={recall} />

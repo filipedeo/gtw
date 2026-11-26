@@ -55,27 +55,6 @@
 .practice-tools-main > section:not([hidden]) { display: grid; gap: 12px; min-width: 0; }
 .practice-tools-hint { margin: 0; color: var(--text-muted); font-size: var(--fs-sm); }
 
-.exercise-guide {
-  height: fit-content;
-  position: fixed;
-  inset: 0;
-  width: min(450px, calc(100% - 28px));
-  max-height: calc(100dvh - 28px);
-  margin: auto;
-  padding: 10px 14px 14px;
-  overflow: auto;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--rad-lg);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--elev-3);
-}
-
-.exercise-guide::backdrop { background: rgb(7 11 17 / .18); }
-.exercise-guide header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.exercise-guide h3 { font-size: var(--fs-sm); font-weight: 700; color: var(--text-strong); }
-.exercise-guide ol { display: grid; gap: 6px; margin: 6px 0 0; padding-inline-start: 1.25rem; list-style: decimal; font-size: var(--fs-sm); }
-
 @media (max-width: 480px) {
   .practice-tools-header { padding-inline: 12px; }
   .practice-tools-tabs { padding-inline: 8px; }

@@ -1,0 +1,68 @@
+.neck-panel {
+  --neck-ink: #111b26;
+  --neck-scale: #61a8ff;
+  --neck-target: #f6bd60;
+  --neck-root: #56d2bf;
+  min-width: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+  box-shadow: var(--elev-1);
+}
+
+.neck-toolbar {
+  display: flex;
+  min-height: 48px;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 7px 14px;
+}
+
+.neck-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-strong);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.neck-identity > span { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-secondary); }
+.neck-identity > small { padding: 4px 7px; border-radius: 5px; background: var(--surface-sunken); color: var(--text-muted); font-size: 10px; letter-spacing: .04em; }
+.neck-scroll { overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: thin; background: var(--neck-ink); }
+.neck-svg { display: block; width: 100%; }
+.neck-svg:focus-visible, .neck-scroll:focus-visible { outline: 2px solid var(--neck-scale); outline-offset: -3px; }
+.neck-surface { fill: #1d2a38; stroke: #42505f; }
+.neck-fret { stroke: #8e9baa; stroke-opacity: .55; stroke-width: 1.2; }
+.neck-nut { stroke: #d5dce2; stroke-width: 5; }
+.neck-inlay { fill: #91a1ad; fill-opacity: .32; }
+.neck-string { stroke: #d1d8df; stroke-opacity: .62; }
+.neck-fret-number, .neck-tuning, .neck-note-label { text-anchor: middle; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.neck-fret-number { fill: #b5c1cf; font-size: 11px; }
+.neck-tuning { fill: #e4ebf0; font-size: 13px; font-weight: 700; dominant-baseline: central; }
+.neck-note-label { fill: #081620; font-size: 11px; font-weight: 750; dominant-baseline: central; pointer-events: none; }
+.neck-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 14px; color: var(--text-muted); font-size: 11px; }
+.neck-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.neck-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--neck-swatch, var(--neck-scale)); }
+.practice-neck { margin-block: 8px; }
+.practice-neck .neck-svg[tabindex] { cursor: pointer; }
+.practice-neck .neck-note { fill: var(--neck-scale); stroke: #d9ecff; }
+.practice-neck .neck-note--root { fill: var(--neck-root); stroke: #d6fff7; }
+.practice-neck .neck-root-ring { fill: none; stroke: var(--neck-root); stroke-width: 1.5; }
+.practice-neck .neck-note--target { fill: #27272a; stroke: var(--neck-target); stroke-width: 2; }
+.practice-neck .neck-note--secondary { fill: #223e5c; stroke: #7295bd; }
+.practice-neck .neck-note--ghost { fill: #293848; stroke: #62738a; }
+.practice-neck .neck-note--active { fill: #fff; stroke: #8198ff; stroke-width: 2; }
+.practice-neck .neck-note--target + text { fill: var(--neck-target); }
+.practice-neck .neck-note--secondary + text, .practice-neck .neck-note--ghost + text { fill: #dce8f5; }
+.practice-neck [tabindex] .neck-note:hover { stroke: #fff; stroke-width: 2; }
+.practice-neck .neck-cursor { fill: none; stroke: var(--neck-target); stroke-width: 2; pointer-events: none; }
+.neck-key-root { --neck-swatch: var(--neck-root); }
+.neck-key-target { --neck-swatch: transparent; border: 2px solid var(--neck-target); }
+
+@media (max-width: 767px) { .neck-toolbar { padding-inline: 9px; } }

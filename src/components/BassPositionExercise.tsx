@@ -293,10 +293,7 @@ const BassPositionExercise: React.FC<BassPositionExerciseProps> = ({ exercise })
         <DisplayModeToggle />
       </div>
 
-      {/* Embedded Fretboard */}
-      <div className="card p-4">
-        <Fretboard interactive={true} />
-      </div>
+      <Fretboard />
 
       {/* Audio Controls */}
       <div className="flex gap-3 flex-wrap">
