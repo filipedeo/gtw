@@ -53,7 +53,7 @@ Open **Loop arrangement** and select a bar to set the starting point or jump the
 - **Guitar tuner** — Chromatic tuner using microphone input with pitch detection
 - **Progress dashboard** — Spaced repetition (SM-2), streaks, weak area detection, exercise history
 
-Click or tap outside Settings, Tuner, or Metronome to close the panel. The metronome keeps playing until you stop it.
+The tuner and metronome open over the practice page without moving the exercise. Click or tap outside Settings, Tuner, or Metronome to close the panel. The metronome keeps playing until you stop it.
 
 ### Fretboard
 - Canvas-based rendering, 6/7-string support

@@ -30,7 +30,7 @@ export default function ToolsToolbar({ activeTab, onTabChange, onClose, panelRef
     );
 
   return (
-    <div className="max-w-[1800px] mx-auto px-4 mt-2">
+    <div className="tools-toolbar max-w-[1800px] mx-auto px-4 mt-2">
       {/* Tab toggles */}
       <div className="flex gap-2" style={{ display: hideTabButtons ? 'none' : undefined }}>
         <button
@@ -60,7 +60,7 @@ export default function ToolsToolbar({ activeTab, onTabChange, onClose, panelRef
         role="region"
         aria-label={activeTab === 'tuner' ? 'Tuner' : 'Metronome'}
         elevation={2}
-        className="rounded-t-none"
+        className="tools-overlay"
         style={{ display: activeTab ? 'block' : 'none' }}
       >
         {hideTabButtons && activeTab && (

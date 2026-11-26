@@ -167,6 +167,20 @@
   box-shadow: var(--elev-3);
 }
 
+.tools-toolbar {
+  position: relative;
+}
+
+.tools-overlay {
+  position: absolute;
+  z-index: 35;
+  inset: calc(100% + 6px) auto auto 16px;
+  width: min(440px, calc(100% - 32px));
+  max-height: min(36rem, calc(100dvh - 10rem));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 [data-exercise-container] {
   scroll-margin-top: 140px;
 }
@@ -212,6 +226,13 @@
 }
 
 @media (max-width: 767px) {
+  .tools-overlay {
+    position: fixed;
+    inset: auto 12px max(12px, env(safe-area-inset-bottom)) auto;
+    width: min(440px, calc(100% - 24px));
+    max-height: min(36rem, 72dvh);
+  }
+
   .shell-header-inner,
   .shell-main {
     width: min(100% - 28px, 640px);
