@@ -70,14 +70,15 @@ export default function ImprovTakes({ signature, description, playing, startBack
   const capTimer = useRef<number>(undefined);
   const sawBacking = useRef(false);
   const actionRef = useRef<HTMLButtonElement>(null);
+  const prepareButtons = useRef<Partial<Record<Slot, HTMLButtonElement | null>>>({});
   const focusTakeAction = useRef(false);
   const takes = saved?.signature === signature ? saved.takes : {};
 
   useEffect(() => {
     if (!focusTakeAction.current) return;
-    actionRef.current?.focus({ preventScroll: true });
+    (phase === 'idle' ? prepareButtons.current[slot] : actionRef.current)?.focus({ preventScroll: true });
     if (phase === 'idle') focusTakeAction.current = false;
-  }, [phase]);
+  }, [phase, slot]);
 
   const releaseMic = useCallback(() => {
     window.clearTimeout(capTimer.current);
@@ -232,10 +233,13 @@ export default function ImprovTakes({ signature, description, playing, startBack
     }
   };
 
-  const deleteTake = async (kind: Slot) => {
+  const deleteTake = async (kind: Slot, button: HTMLButtonElement) => {
     if (!window.confirm(`Delete the ${kind} take from this browser? This cannot be undone.`)) return;
     try {
       await takeStore('readwrite', store => store.delete([signature, kind]));
+      if (document.activeElement === button) {
+        prepareButtons.current[kind]?.focus({ preventScroll: true });
+      }
       setSaved(current => {
         if (current?.signature !== signature) return current;
         const next = { ...current.takes };
@@ -290,12 +294,12 @@ export default function ImprovTakes({ signature, description, playing, startBack
                 <h3 className="font-semibold text-fg-strong">{labels[kind]}</h3>
                 {take && <TakePlayer blob={take} slot={kind} />}
                 {supported && phase === 'idle' && (
-                  <button ref={kind === slot ? actionRef : undefined} type="button" className="btn-secondary block" disabled={playing || saved?.signature !== signature} onClick={() => void prepare(kind)}>
+                  <button ref={element => { prepareButtons.current[kind] = element; }} type="button" className="btn-secondary block" disabled={playing || saved?.signature !== signature} onClick={() => void prepare(kind)}>
                     {take ? 'Replace' : 'Prepare'} {kind} take
                   </button>
                 )}
                 {take && phase === 'idle' && (
-                  <button type="button" className="btn-secondary block" disabled={playing} onClick={() => void deleteTake(kind)}>
+                  <button type="button" className="btn-secondary block" disabled={playing} onClick={event => void deleteTake(kind, event.currentTarget)}>
                     Delete {kind} take
                   </button>
                 )}

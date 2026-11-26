@@ -202,6 +202,7 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
   const [zoom, setZoom] = useState<'focus' | 'wide' | 'whole'>('focus');
   const [overlays, setOverlays] = useState<Set<Overlay>>(() => new Set(['scale', 'chord', 'target', 'path', 'extension', 'blue']));
   const [showLegend, setShowLegend] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const setExercise = useExerciseStore(state => state.setCurrentExercise);
   const settings = useMemo<ImprovSettings>(() => ({
@@ -263,6 +264,7 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
     [backingDescription, plan]);
   const status = transport.status === 'starting' ? 'Starting audio…'
     : countIn ? 'One-bar count-in' : live ? CUE_LABELS[frame.cue] : 'Ready to play';
+  const defaultsChanged = preset && (variation !== preset.variation || harmony !== preset.harmony);
 
   const toggleOverlay = (overlay: Overlay) => {
     setOverlays((current) => {
@@ -274,7 +276,12 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
   };
 
   return <section className="improv-studio" aria-labelledby="improv-exercise-title">
-    <header className="improv-studio-header">
+    <header className="improv-studio-header" onKeyDown={event => {
+      if (event.key === 'Escape' && showHelp) {
+        event.stopPropagation();
+        setShowHelp(false);
+      }
+    }}>
       <div className="improv-title-group">
         <span className="improv-kicker">{preset?.group ?? 'Improv Studio'} <i /> Level {exercise.difficulty} / 5</span>
         <h2 id="improv-exercise-title">{exercise.title}</h2>
@@ -282,6 +289,10 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
       </div>
       <div className="improv-exercise-picker">
         <label htmlFor="improv-exercise-picker">Exercise</label>
+        <button type="button" className="improv-help-button" aria-expanded={showHelp} aria-controls="improv-play-guide"
+          onClick={() => setShowHelp(open => !open)}>
+          <span aria-hidden="true">?</span> How to play
+        </button>
         <select id="improv-exercise-picker" value={exercise.id} disabled={locked} onChange={event => {
           const next = IMPROV_PRESETS.find(item => item.exercise.id === event.target.value);
           if (next) {
@@ -296,11 +307,19 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
           </optgroup>)}
         </select>
       </div>
+      <section id="improv-play-guide" className="improv-play-guide" aria-labelledby="improv-guide-title" hidden={!showHelp}>
+        <h3 id="improv-guide-title">How to play: {exercise.title}</h3>
+        {defaultsChanged && <p>These steps use the preset defaults. Follow the live cue for your selected settings.</p>}
+        <p>{drill === 'free' ? 'Wait for the one-bar count-in before playing.'
+          : 'Set a comfortable tempo. Press Start session and wait for the one-bar count-in.'}</p>
+        <ol>{exercise.instructions.slice(1).map(step => <li key={step}>{step}</li>)}</ol>
+      </section>
     </header>
     <div className="improv-performance">
       <div className="improv-current-cue">
         <span aria-live="polite">{status}</span>
-        <strong>{live ? frame.prompt : countIn ? `Enter on ${activeBar.chord.symbol}` : exercise.instructions[0]}</strong>
+        <strong>{live ? frame.prompt : countIn ? `Enter on ${activeBar.chord.symbol}`
+          : defaultsChanged ? 'Start the session, then follow the live cue.' : exercise.instructions[0]}</strong>
       </div>
       <div className="improv-session-badge">
         <strong>{formatTime(transport.seconds)}</strong><span>Play time</span>
@@ -417,10 +436,6 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
     {drill === 'free' && <ImprovTakes signature={takeSignature} description={backingDescription}
       playing={isPlaying} startBacking={transport.start} stopBacking={transport.stop} onRecordingChange={setCapturing} />}
     <p className="improv-honesty-note">Play on your guitar. The studio does not listen to or grade your playing.</p>
-    <details className="improv-exercise-notes">
-      <summary>Exercise notes · level {exercise.difficulty} / 5</summary>
-      <ul>{exercise.instructions.map((instruction, index) => <li key={`${index}-${instruction}`}>{instruction}</li>)}</ul>
-    </details>
 
     {!locked && transport.rounds > 0 && <div className="improv-rating">
       <PracticeRating exerciseId={exercise.id} exerciseType={exercise.type} timeSpentSeconds={transport.seconds} />
