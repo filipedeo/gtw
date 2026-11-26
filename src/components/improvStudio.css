@@ -55,13 +55,53 @@
 .improv-exercise-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 9px; align-items: center; color: var(--improv-muted); font-size: 12px; font-weight: 650; }
 .improv-exercise-picker select { grid-column: 1 / -1; width: 100%; min-width: 0; min-height: 42px; padding-inline: 10px; border: 1px solid var(--border-strong); border-radius: var(--rad-md); background: var(--surface); color: var(--text-strong); font-size: 14px; }
 .improv-exercise-picker select:disabled { opacity: .75; }
-.improv-help-button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 8px; border: 1px solid var(--border-subtle); border-radius: var(--rad-md); background: var(--surface); color: var(--text-strong); font-size: 12px; font-weight: 650; cursor: pointer; }
-.improv-help-button:hover,.improv-help-button[aria-expanded="true"] { border-color: var(--accent); }
+.improv-help-button { anchor-name: --improv-help; display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 8px; border: 1px solid var(--border-subtle); border-radius: var(--rad-md); background: var(--surface); color: var(--text-strong); font-size: 12px; font-weight: 650; cursor: pointer; }
+.improv-help-button:hover { border-color: var(--accent); }
 .improv-help-button span { display: inline-grid; width: 16px; height: 16px; place-items: center; border: 1px solid currentColor; border-radius: 50%; color: var(--accent); font-size: 11px; line-height: 1; }
-.improv-play-guide { grid-column: 1 / -1; justify-self: end; width: min(100%, 640px); padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: var(--rad-md); background: var(--surface); color: var(--text); font-size: 14px; line-height: 1.45; }
+.improv-play-guide {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(calc(100% - 24px), 460px);
+  height: fit-content;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 16px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--rad-md);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 32px rgb(0 0 0 / .24);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.improv-guide-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.improv-guide-close { display: grid; width: 44px; height: 44px; flex: none; place-items: center; border: 0; border-radius: var(--rad-md); background: transparent; color: var(--text-strong); cursor: pointer; }
+.improv-guide-close:hover { background: var(--surface-sunken); }
 .improv-play-guide h3 { margin: 0; color: var(--text-strong); font-size: 14px; font-weight: 700; }
 .improv-play-guide p { margin: 6px 0; }
 .improv-play-guide ol { display: grid; gap: 6px; margin: 8px 0 0; padding-inline-start: 1.25rem; list-style: decimal; }
+
+@supports (top: anchor(bottom)) {
+  @media (min-width: 768px) and (min-height: 640px) {
+    .improv-play-guide {
+      position-anchor: --improv-help;
+      inset: anchor(bottom) anchor(right) auto auto;
+      margin: 8px 0;
+      max-height: min(45dvh, 420px);
+      position-try-fallbacks: flip-block;
+    }
+  }
+}
+
+@media (max-width: 767px) {
+  .improv-play-guide {
+    inset: auto 0 max(8px, env(safe-area-inset-bottom));
+    max-height: min(76dvh, 440px);
+    width: calc(100% - 16px);
+  }
+}
 
 .improv-performance {
   display: grid;

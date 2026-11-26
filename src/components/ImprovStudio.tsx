@@ -202,7 +202,6 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
   const [zoom, setZoom] = useState<'focus' | 'wide' | 'whole'>('focus');
   const [overlays, setOverlays] = useState<Set<Overlay>>(() => new Set(['scale', 'chord', 'target', 'path', 'extension', 'blue']));
   const [showLegend, setShowLegend] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const setExercise = useExerciseStore(state => state.setCurrentExercise);
   const settings = useMemo<ImprovSettings>(() => ({
@@ -276,12 +275,7 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
   };
 
   return <section className="improv-studio" aria-labelledby="improv-exercise-title">
-    <header className="improv-studio-header" onKeyDown={event => {
-      if (event.key === 'Escape' && showHelp) {
-        event.stopPropagation();
-        setShowHelp(false);
-      }
-    }}>
+    <header className="improv-studio-header">
       <div className="improv-title-group">
         <span className="improv-kicker">{preset?.group ?? 'Improv Studio'} <i /> Level {exercise.difficulty} / 5</span>
         <h2 id="improv-exercise-title">{exercise.title}</h2>
@@ -289,8 +283,7 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
       </div>
       <div className="improv-exercise-picker">
         <label htmlFor="improv-exercise-picker">Exercise</label>
-        <button type="button" className="improv-help-button" aria-expanded={showHelp} aria-controls="improv-play-guide"
-          onClick={() => setShowHelp(open => !open)}>
+        <button type="button" className="improv-help-button" aria-haspopup="dialog" popoverTarget="improv-play-guide">
           <span aria-hidden="true">?</span> How to play
         </button>
         <select id="improv-exercise-picker" value={exercise.id} disabled={locked} onChange={event => {
@@ -307,8 +300,16 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise }) => {
           </optgroup>)}
         </select>
       </div>
-      <section id="improv-play-guide" className="improv-play-guide" aria-labelledby="improv-guide-title" hidden={!showHelp}>
-        <h3 id="improv-guide-title">How to play: {exercise.title}</h3>
+      <section id="improv-play-guide" className="improv-play-guide" popover="auto" role="dialog" aria-labelledby="improv-guide-title">
+        <div className="improv-guide-header">
+          <h3 id="improv-guide-title">How to play: {exercise.title}</h3>
+          <button type="button" className="improv-guide-close" aria-label="Close how to play"
+            popoverTarget="improv-play-guide" popoverTargetAction="hide">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
         {defaultsChanged && <p>These steps use the preset defaults. Follow the live cue for your selected settings.</p>}
         <p>{drill === 'free' ? 'Wait for the one-bar count-in before playing.'
           : 'Set a comfortable tempo. Press Start session and wait for the one-bar count-in.'}</p>
