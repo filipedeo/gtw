@@ -553,7 +553,7 @@ input[type="checkbox"] {
     height: 1.5rem;
   }
   /* Compact targets (chips, segmented-control segments) bump to 44px on phone */
-  --target-compact: 44px;
+  :root { --target-compact: 44px; }
   /* Range sliders: enlarge the thumb on phone for easier dragging */
   input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; }
   input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; }

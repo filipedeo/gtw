@@ -4,6 +4,20 @@ Interactive guitar theory practice app with fretboard visualization, ear trainin
 
 ## Exercises & Practice
 
+### Improv Studio
+
+Open **Improv Studio** to play along on a standard six-string guitar. The studio shows what to play and when; it does not listen to or grade your guitar.
+
+- **Chord targets** — Learn a triad, land on its notes in order or at random, and time your arrival for beat 3. Practise V and iii separately, combine them, then try I.
+- **Rhythm and phrasing** — Echo rhythms with your own notes, copy a melody, or improvise within play, hold, and rest cues.
+- **Neck navigation** — Practise all five pentatonic positions, restrict the phrase to two or three strings, connect positions, and move on a callout.
+- **Lick starters and colour** — Extend original motifs, shift or transfer them, resolve to chord tones, and try chord-specific colour notes.
+- **Free play and comparison** — Choose an original synthesized groove, key, and tempo. Record two takes under the same settings. Play back, download, or delete either take. Takes stay in the browser.
+
+Chord numerals refer to the parent major key. For example, A minor pentatonic goes with C major here: V is G, iii is Em, and I is C.
+
+The practice mechanics draw inspiration from [Roy Ziv's public ImprovTrainer overview and demos](https://royzivmusic.com/improvtrainer). The app uses its own exercises, sounds, and interface.
+
 ### Fretboard & Scales
 - **Note identification** — Timed fretboard note quizzes at 3 difficulty levels (first position, full neck, extended range)
 - **CAGED system** — All 5 shapes (C, A, G, E, D) with chord tones (root, 3rd, 5th) and scale overlays, plus a connect-all-shapes exercise

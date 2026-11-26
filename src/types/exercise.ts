@@ -12,6 +12,7 @@ export type ExerciseType =
   | 'pentatonic'
   | 'chord-progression'
   | 'jam-mode'
+  | 'improv-studio'
   | 'bass-technique'
   | 'arpeggio'
   | 'chord-scale'

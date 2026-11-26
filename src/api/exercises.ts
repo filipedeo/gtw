@@ -1,4 +1,5 @@
 import { Exercise, ExerciseType, Difficulty } from '../types/exercise';
+import { IMPROV_PRESETS } from '../data/improvPresets';
 
 // Exercise definitions - organized by category
 const exerciseData: Exercise[] = [
@@ -1742,6 +1743,7 @@ const exerciseData: Exercise[] = [
     fretboardRequired: false,
     instruments: ['guitar', 'bass'],
   },
+  ...IMPROV_PRESETS.map(preset => preset.exercise),
 ];
 
 /**
@@ -1790,6 +1792,7 @@ export const CATEGORY_LABELS: Record<string, string> = {
   'ear-advanced': 'Advanced Ear Training',
   'chord-progression': 'Chord Progressions',
   'jam-mode': 'Jam Mode',
+  'improv-studio': 'Improv Studio',
   'arpeggio': 'Arpeggios',
   'bass-technique': 'Bass Technique',
   'chord-scale': 'Chord-Scale Theory',

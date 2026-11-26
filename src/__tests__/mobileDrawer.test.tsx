@@ -4,7 +4,6 @@ import MobileDrawer from '../components/MobileDrawer';
 
 // Mock child components to avoid deep rendering
 vi.mock('../components/Fretboard', () => ({ default: () => <div data-testid="fretboard">Fretboard</div> }));
-vi.mock('../components/SessionPlanner', () => ({ default: () => <div data-testid="session-planner">SessionPlanner</div> }));
 vi.mock('../components/ProgressDashboard', () => ({ default: ({ showSessionPlanner }: { showSessionPlanner?: boolean }) => <div data-testid="progress-dashboard" data-show-sp={String(showSessionPlanner ?? true)}>ProgressDashboard</div> }));
 vi.mock('../components/AudioControls', () => ({ default: () => <div data-testid="audio-controls">AudioControls</div> }));
 vi.mock('../components/SettingsPanel', () => ({ default: () => <div data-testid="settings-panel">SettingsPanel</div> }));
@@ -37,6 +36,7 @@ describe('MobileDrawer', () => {
     isOpen: true,
     onClose: vi.fn(),
     onSelectTool: vi.fn(),
+    onOpenPlanner: vi.fn(),
   };
 
   beforeEach(() => {
@@ -95,7 +95,7 @@ describe('MobileDrawer', () => {
   it('renders all drawer sections', () => {
     render(<MobileDrawer {...defaultProps} />);
     expect(screen.getByTestId('fretboard')).toBeInTheDocument();
-    expect(screen.getByTestId('session-planner')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open session planner' })).toBeInTheDocument();
     expect(screen.getByTestId('progress-dashboard')).toBeInTheDocument();
     expect(screen.getByTestId('audio-controls')).toBeInTheDocument();
     expect(screen.getByTestId('settings-panel')).toBeInTheDocument();

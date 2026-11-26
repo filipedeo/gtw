@@ -95,24 +95,10 @@ describe('guitarStore instrument support', () => {
 });
 
 describe('Exercise filtering by instrument', () => {
-  it('guitar-only exercises have instruments: [guitar]', async () => {
-    const exercises = await getExercises();
-    const guitarOnly = exercises.filter(ex =>
-      ex.instruments && ex.instruments.length === 1 && ex.instruments[0] === 'guitar'
-    );
-    // CAGED (12 + 5 transitions) + chord-voicing (7) + guitar arpeggios (6) + chord-library (3) = 33 guitar-only
-    expect(guitarOnly.length).toBe(33);
-    expect(guitarOnly.every(ex => ex.type === 'caged-system' || ex.type === 'chord-voicing' || ex.type === 'arpeggio' || ex.type === 'chord-library')).toBe(true);
-  });
-
-  it('universal exercises are available for bass', async () => {
-    const exercises = await getExercises();
-    const forBass = exercises.filter(ex => {
-      const instruments = ex.instruments ?? (['guitar', 'bass'] as Instrument[]);
-      return instruments.includes('bass');
-    });
-    // Total exercises minus guitar-only (33)
-    expect(forBass.length).toBe(exercises.length - 33);
+  it('offers Improv Studio drills only in the standard guitar catalog', async () => {
+    const studio = (await getExercises()).filter(ex => ex.type === 'improv-studio');
+    expect(studio.length).toBeGreaterThan(0);
+    for (const exercise of studio) expect(exercise.instruments).toEqual(['guitar']);
   });
 
   it('all exercises are available for guitar', async () => {

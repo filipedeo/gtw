@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useCallback } from 'react';
 import Fretboard from './Fretboard';
-import SessionPlanner from './SessionPlanner';
 import ProgressDashboard from './ProgressDashboard';
 import AudioControls from './AudioControls';
 import SettingsPanel from './SettingsPanel';
@@ -15,9 +14,10 @@ interface MobileDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectTool: (tool: 'tuner' | 'metronome') => void;
+  onOpenPlanner: () => void;
 }
 
-const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose, onSelectTool }) => {
+const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose, onSelectTool, onOpenPlanner }) => {
   const drawerRef = useRef<HTMLDivElement>(null);
   const { instrument, stringCount, setStringCount, setInstrument } = useGuitarStore();
   const { currentExercise } = useExerciseStore();
@@ -133,6 +133,9 @@ const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose, onSelectTo
                 <MusicIcon size={18} /> Metronome
               </Button>
             </div>
+            <Button variant="secondary" onClick={onOpenPlanner} className="mt-2 w-full">
+              Open session planner
+            </Button>
           </section>
 
           {/* Fretboard section */}
@@ -150,16 +153,6 @@ const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose, onSelectTo
                 </p>
               )}
             </div>
-          </section>
-
-          {/* Session Planner */}
-          <section className="mb-6">
-            <h3 className="text-xs font-semibold uppercase tracking-wider mb-2 text-fg-muted">
-              Session Planner
-            </h3>
-            <ErrorBoundary>
-              <SessionPlanner />
-            </ErrorBoundary>
           </section>
 
           {/* Progress */}

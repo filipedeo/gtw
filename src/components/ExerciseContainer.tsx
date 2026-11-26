@@ -21,6 +21,7 @@ const ThreeNPSExercise = lazy(() => import('./ThreeNPSExercise'));
 const PentatonicExercise = lazy(() => import('./PentatonicExercise'));
 const ChordProgressionExercise = lazy(() => import('./ChordProgressionExercise'));
 const JamModeExercise = lazy(() => import('./JamModeExercise'));
+const ImprovStudio = lazy(() => import('./ImprovStudio'));
 const ArpeggioExercise = lazy(() => import('./ArpeggioExercise'));
 const WalkingBassExercise = lazy(() => import('./WalkingBassExercise'));
 const BassPositionExercise = lazy(() => import('./BassPositionExercise'));
@@ -45,6 +46,7 @@ const ExerciseContainer: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const inStudio = currentExercise?.type === 'improv-studio';
 
   // Filter exercises by instrument first, then derive categories from that
   const instrumentExercises = useMemo(() =>
@@ -131,20 +133,20 @@ const ExerciseContainer: React.FC = () => {
 
   // When instrument changes, reset to 'all' if current category is empty for new instrument
   useEffect(() => {
-    if (selectedCategory !== 'all') {
+    if (!inStudio && selectedCategory !== 'all') {
       const hasExercises = instrumentExercises.some(ex => ex.type === selectedCategory);
       if (!hasExercises) {
         setSelectedCategory('all');
       }
     }
-  }, [instrument, instrumentExercises, selectedCategory, setSelectedCategory]);
+  }, [inStudio, instrumentExercises, selectedCategory, setSelectedCategory]);
 
   // When category changes, if current exercise is not in filtered list, select first filtered exercise
   useEffect(() => {
-    if (filteredExercises.length > 0 && filteredIndex === -1) {
+    if (!inStudio && filteredExercises.length > 0 && filteredIndex === -1) {
       setCurrentExercise(filteredExercises[0]);
     }
-  }, [filteredExercises, filteredIndex, setCurrentExercise]);
+  }, [inStudio, filteredExercises, filteredIndex, setCurrentExercise]);
 
   // Navigate to previous exercise within filtered list
   const goToPreviousFiltered = () => {
@@ -265,6 +267,20 @@ const ExerciseContainer: React.FC = () => {
     );
   }
 
+  // The studio owns its picker, guide, and transport. Do not attach the
+  // library's swipe navigation to its scrollable neck and timeline.
+  if (currentExercise?.type === 'improv-studio') {
+    return (
+      <div className="improv-workspace" data-exercise-container>
+        <ErrorBoundary key={currentExercise.id}>
+          <Suspense fallback={<LoadingSpinner message="Loading Improv Studio..." />}>
+            <ImprovStudio exercise={currentExercise} />
+          </Suspense>
+        </ErrorBoundary>
+      </div>
+    );
+  }
+
   return (
     <div ref={containerRef} className="card" data-exercise-container>
       {/* Category Filter */}
@@ -351,6 +367,8 @@ const ExerciseContainer: React.FC = () => {
             <div className="mt-4">
               <button
                 onClick={() => setShowInstructions(!showInstructions)}
+                aria-expanded={showInstructions}
+                aria-controls={showInstructions ? 'practice-exercise-instructions' : undefined}
                 className="flex items-center gap-2 text-sm font-medium min-h-[var(--target-min)] text-accent"
               >
                 <span>{showInstructions ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}</span>
@@ -358,7 +376,7 @@ const ExerciseContainer: React.FC = () => {
               </button>
               
               {showInstructions && (
-                <div 
+                <div id="practice-exercise-instructions"
                   className="mt-2 p-4 rounded-lg animate-fade-in bg-accent-subtle"
                 >
                   <ul className="list-disc list-inside text-sm space-y-1 text-fg max-w-[66ch]">

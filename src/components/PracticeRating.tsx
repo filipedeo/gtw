@@ -7,6 +7,7 @@ import { CheckIcon, ResetIcon } from './icons';
 interface PracticeRatingProps {
   exerciseId: string;
   exerciseType: string;
+  timeSpentSeconds?: number;
 }
 
 const RATING_LABELS: Record<number, { label: string; bg: string; color: string }> = {
@@ -15,13 +16,13 @@ const RATING_LABELS: Record<number, { label: string; bg: string; color: string }
   5: { label: 'Nailed It', bg: 'var(--success-bg)', color: 'var(--success)' },
 };
 
-const PracticeRating: React.FC<PracticeRatingProps> = React.memo(({ exerciseId, exerciseType }) => {
+const PracticeRating: React.FC<PracticeRatingProps> = React.memo(({ exerciseId, exerciseType, timeSpentSeconds }) => {
   const [ratedQuality, setRatedQuality] = useState<number | null>(null);
   const { recordExerciseCompletion, updateReviewItem } = useProgressStore();
   const { startTime } = useExerciseStore();
 
   const handleRate = (quality: number) => {
-    const timeSpent = startTime ? (Date.now() - startTime) / 1000 : 0;
+    const timeSpent = timeSpentSeconds ?? (startTime ? (Date.now() - startTime) / 1000 : 0);
     const score = quality >= 4 ? 0.9 : quality >= 3 ? 0.7 : 0.4;
     recordExerciseCompletion(exerciseId, score, timeSpent, exerciseType);
     updateReviewItem(exerciseId, quality);
