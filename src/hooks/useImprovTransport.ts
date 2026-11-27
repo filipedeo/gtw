@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ImprovAudio } from '../lib/improvAudio';
 import type { ImprovGroove, ImprovPlan } from '../types/improv';
 
@@ -9,6 +9,7 @@ const SEEK_LEAD = 0.025;
 
 interface Session {
   audio: ImprovAudio;
+  exerciseId: string;
   plan: ImprovPlan;
   groove: ImprovGroove;
   sixteenth: number;
@@ -63,7 +64,7 @@ async function resumeAudio(context: AudioContext) {
   }
 }
 
-export function useImprovTransport(plan: ImprovPlan, bpm: number, groove: ImprovGroove, volume: number, roundLimit?: number) {
+export function useImprovTransport(exerciseId: string, plan: ImprovPlan, bpm: number, groove: ImprovGroove, volume: number, roundLimit?: number) {
   const [status, setStatus] = useState<TransportStatus>('idle');
   const [step, setStep] = useState(-BAR_STEPS);
   const [startSelection, setStartSelection] = useState<{ plan: ImprovPlan; bar: number }>();
@@ -183,7 +184,7 @@ export function useImprovTransport(plan: ImprovPlan, bpm: number, groove: Improv
       const firstStep = bar * BAR_STEPS;
       const loopLimit = roundLimit && roundLimit >= 1 ? Math.floor(roundLimit) : Infinity;
       session = {
-        audio, plan, groove, sixteenth: 60 / bpm / 4,
+        audio, exerciseId, plan, groove, sixteenth: 60 / bpm / 4,
         firstStep, completed: 0, spent: 0, loopLimit, countIn: true,
         downbeat: 0, next: -BAR_STEPS, timer: null, started: false,
         endStep: (firstStep ? plan.frames.length - firstStep : 0) + loopLimit * plan.frames.length,
@@ -224,7 +225,7 @@ export function useImprovTransport(plan: ImprovPlan, bpm: number, groove: Improv
       if (mountedRef.current) setError(cause instanceof Error ? cause.message : 'Audio could not start.');
       return false;
     }
-  }, [plan, bpm, groove, roundLimit, closePreview, stop, schedule]);
+  }, [exerciseId, plan, bpm, groove, roundLimit, closePreview, stop, schedule]);
 
   const start = useCallback(() => startAt(startBar), [startAt, startBar]);
 
@@ -312,9 +313,40 @@ export function useImprovTransport(plan: ImprovPlan, bpm: number, groove: Improv
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, [stop]);
 
-  useEffect(() => {
-    stop();
-  }, [plan, bpm, groove, roundLimit, stop]);
+  useLayoutEffect(() => {
+    closePreview();
+    const session = sessionRef.current;
+    if (!session) return;
+
+    const now = session.audio.context.currentTime;
+    const sameExercise = session.exerciseId === exerciseId;
+    if (sameExercise && session.started) {
+      const elapsed = timeAt(session, now);
+      session.completed = roundsAt(session, ticksAt(session, elapsed));
+      session.spent += Math.max(0, elapsed);
+    } else {
+      session.completed = 0;
+      session.spent = 0;
+    }
+    session.exerciseId = exerciseId;
+    session.plan = plan;
+    session.groove = groove;
+    session.sixteenth = 60 / bpm / 4;
+    session.firstStep = 0;
+    session.loopLimit = roundLimit ? Math.max(session.completed + 1, roundLimit) : Infinity;
+    session.endStep = (session.loopLimit - session.completed) * plan.frames.length;
+    session.countIn = true;
+    session.next = -BAR_STEPS;
+    setStartSelection(undefined);
+    setStep(-BAR_STEPS);
+    setRounds(session.completed);
+    setSeconds(Math.floor(session.spent));
+    if (session.started) {
+      session.audio.cutVoices(now);
+      session.downbeat = now + SEEK_LEAD + BAR_STEPS * session.sixteenth;
+      schedule(session);
+    }
+  }, [exerciseId, plan, bpm, groove, roundLimit, closePreview, schedule]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -324,5 +356,11 @@ export function useImprovTransport(plan: ImprovPlan, bpm: number, groove: Improv
     };
   }, [stop]);
 
-  return { status, step, startBar, rounds, seconds, error, start, stop, restart, seek, preview };
+  const session = sessionRef.current;
+  return {
+    status, step: status !== 'idle' && session?.plan !== plan ? -BAR_STEPS : step, startBar,
+    rounds: session && session.exerciseId !== exerciseId ? 0 : rounds,
+    seconds: session && session.exerciseId !== exerciseId ? 0 : seconds,
+    error, start, stop, restart, seek, preview,
+  };
 }

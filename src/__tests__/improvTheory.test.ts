@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildImprovPlan, IMPROV_KEYS, IMPROV_TUNING } from '../lib/improvTheory';
+import { buildImprovPlan, IMPROV_TUNING } from '../lib/improvTheory';
+import { IMPROV_KEYS } from '../data/improvKeys';
 import { IMPROV_PRESETS } from '../data/improvPresets';
 import { MOTIFS } from '../data/improvMaterial';
 import type { ImprovPlan, ImprovSettings, ImprovShape } from '../types/improv';
@@ -121,7 +122,7 @@ describe('improv theory', () => {
     }
   });
 
-  it('uses ordered, seeded shuffled and audible arpeggio chord tones only on target bars', () => {
+  it('uses ordered and seeded shuffled chord tones on target bars', () => {
     const ordered = buildImprovPlan({ ...settings, harmony: 'dominant' });
     const shuffled = buildImprovPlan({ ...settings, harmony: 'dominant', drill: 'shuffle' });
     expect(buildImprovPlan({ ...settings, harmony: 'dominant', drill: 'shuffle' })).toEqual(shuffled);
@@ -129,25 +130,94 @@ describe('improv theory', () => {
       bar.cue === 'target' ? bar.hits.map(tick => pc(plan.frames[i * 16 + tick].activeNote!.midi)) : []);
     expect(targets(shuffled)).not.toEqual(targets(ordered));
     expect(targets(ordered).slice(0, 4)).toEqual([7, 11, 2, 7]);
-    const arpeggio = buildImprovPlan({ ...settings, drill: 'arpeggio', harmony: 'dominant' });
-    expect([0, 2, 4, 6].map(tick => pc(arpeggio.frames[16 + tick].notes[0].midi))).toEqual([7, 11, 2, 7]);
-    expect(arpeggio.frames.slice(0, 16).every(frame => frame.notes.length === 0)).toBe(true);
-    expect(arpeggio.frames[16].marks.some(mark => mark.kind === 'scale')).toBe(true);
     const third = ordered.frames[16 + 4];
     expect(pc(third.activeNote!.midi)).toBe(11);
     expect(third.path[third.path.length - 1]).toEqual(third.activeNote);
   });
 
-  it('plays contiguous root-position arpeggios in the selected direction', () => {
+  it('varies arpeggios on every chord, with an option to leave alternate bars open', () => {
+    const config = { ...settings, drill: 'arpeggio', harmony: 'dominant' } as const;
+    const plan = buildImprovPlan(config);
+    const start = new Set<number>();
+    for (const [barIndex, bar] of plan.bars.entries()) {
+      expect(bar.cue).toBe('arpeggio');
+      expect(bar.hits.length).toBeGreaterThanOrEqual(3);
+      expect(bar.hits.length).toBeLessThanOrEqual(8);
+      const notes = bar.hits.map(tick => plan.frames[barIndex * 16 + tick].notes[0].midi);
+      start.add(pc(notes[0] - bar.chord.midi[0]));
+      expect(notes.every(note => bar.chord.midi.map(pc).includes(pc(note)))).toBe(true);
+    }
+    expect(start).toEqual(new Set([0, 3, 4, 7]));
+    expect(new Set(plan.bars.map(bar => bar.hits.length)).size).toBe(6);
+    const alternate = buildImprovPlan({ ...config, arpeggioCadence: 'alternate' });
+    expect(alternate.bars.map(bar => bar.cue)).toEqual(
+      plan.bars.map((_, bar) => bar % 2 ? 'arpeggio' : 'improvise'),
+    );
+    expect(alternate.frames.slice(0, 16).every(frame => frame.notes.length === 0)).toBe(true);
+  });
+
+  it('honours arpeggio length, first chord tone and direction in all keys', () => {
     for (const [key] of keys) {
-      for (const shape of [1, 2, 3, 4, 5] as ImprovShape[]) {
-        for (const variation of ['up', 'down'] as const) {
-          const plan = buildImprovPlan({ ...settings, key, shape, drill: 'arpeggio', variation });
+      for (const variation of ['up', 'down'] as const) {
+        for (const arpeggioStart of [1, 3, 5] as const) {
+          const plan = buildImprovPlan({ ...settings, key, drill: 'arpeggio', variation, arpeggioStart, arpeggioLength: 8 });
           for (const [i, bar] of plan.bars.entries()) {
-            if (bar.cue !== 'arpeggio') continue;
-            const pitches = bar.hits.slice(0, 3).map(tick => plan.frames[i * 16 + tick].notes[0].midi);
-            if (variation === 'down') pitches.reverse();
-            expect(pitches.map(pitch => pitch - pitches[0])).toEqual(bar.chord.midi.map(pitch => pitch - bar.chord.midi[0]));
+            const pitches = bar.hits.map(tick => plan.frames[i * 16 + tick].notes[0].midi);
+            expect(pitches).toHaveLength(8);
+            expect(pc(pitches[0])).toBe(pc(bar.chord.midi[(arpeggioStart - 1) / 2]));
+            expect(pitches.slice(1).every((pitch, j) => variation === 'up' ? pitch > pitches[j] : pitch < pitches[j])).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('alternates one-octave relative modes, walks back, and returns to Ionian at the loop', () => {
+    const names = ['ionian', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'aeolian', 'locrian'];
+    for (const [key, root] of keys) {
+      const plan = buildImprovPlan({ ...settings, key, drill: 'mode-cycle' });
+      expect(plan.bars.map(bar => bar.mode)).toEqual([...names, ...names.slice(1, -1).reverse()]);
+      const scale = new Set([0, 2, 4, 5, 7, 9, 11].map(offset => pc(root + offset)));
+      for (const [i, bar] of plan.bars.entries()) {
+        const pitches = bar.hits.map(tick => plan.frames[i * 16 + tick].notes[0].midi);
+        expect(pitches).toHaveLength(8);
+        expect(new Set(pitches.map(pc))).toEqual(scale);
+        expect(pc(pitches[0])).toBe(pc(bar.chord.midi[0]));
+        expect(pitches[7] - pitches[0]).toBe(i % 2 ? -12 : 12);
+        expect(pitches.slice(1).every((pitch, j) => i % 2 ? pitch < pitches[j] : pitch > pitches[j])).toBe(true);
+      }
+    }
+  });
+
+  it('keeps parallel modes on one tonic and marks mode chord tones across the whole neck', () => {
+    const plan = buildImprovPlan({ ...settings, drill: 'parallel-modes' });
+    expect(plan.bars.map(bar => bar.chord.symbol)).toEqual(['A', 'Am', 'Am', 'A', 'A', 'Am', 'Adim']);
+    const single = buildImprovPlan({ ...settings, drill: 'parallel-modes', modalMode: 'lydian' });
+    expect(single.bars.map(bar => bar.mode)).toEqual(['lydian']);
+    const [frame] = single.frames;
+    expect(new Set(frame.marks.filter(mark => mark.kind === 'scale').map(mark => pc(mark.midi))))
+      .toEqual(new Set([9, 11, 1, 3, 4, 6, 8]));
+    const targets = frame.marks.filter(mark => mark.kind === 'target');
+    expect(new Set(targets.map(mark => pc(mark.midi)))).toEqual(new Set([9, 1, 4]));
+    for (const string of settings.strings) {
+      expect(targets.some(mark => mark.string === string && mark.fret <= 7)).toBe(true);
+      expect(targets.some(mark => mark.string === string && mark.fret >= 15)).toBe(true);
+    }
+  });
+
+  it('loops all requested chord changes independently of the connector shapes', () => {
+    for (const key of ['A', 'C#', 'G']) {
+      for (const connectorChordSpan of [3, 4, 5, 'all'] as const) {
+        for (const connectorSpan of [2, 3, 4, 5, 'all'] as const) {
+          const plan = buildImprovPlan({ ...settings, key, drill: 'connect', connectorChordSpan, connectorSpan });
+          expect(new Set(plan.bars.map(bar => bar.chord.symbol)).size).toBe(connectorChordSpan === 'all' ? 5 : connectorChordSpan);
+          expect(new Set(plan.bars.map(bar => bar.shape)).size).toBe(connectorSpan === 'all' ? 5 : connectorSpan);
+          for (const [i, bar] of plan.bars.entries()) {
+            const path = plan.frames[i * 16].path;
+            const next = plan.bars[(i + 1) % plan.bars.length];
+            expect(path.length).toBeGreaterThan(1);
+            expect(bar.guide.positions.some(note => samePosition(note, path[0]))).toBe(true);
+            expect(next.guide.positions.some(note => samePosition(note, path[path.length - 1]))).toBe(true);
           }
         }
       }

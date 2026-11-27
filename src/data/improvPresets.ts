@@ -28,16 +28,17 @@ function preset(
 const harmony = 'Chord targets';
 const phrasing = 'Rhythm & phrasing';
 const neck = 'Navigate the neck';
+const modes = 'Modes';
 const motifs = 'Make your own licks';
 const integrate = 'Put it together';
 
 export const IMPROV_PRESETS: readonly ImprovPreset[] = [
-  preset('arpeggio', 'Arpeggio warm-up', 'Learn the sound and location of the V triad before you aim for it in a solo.',
+  preset('arpeggio', 'Arpeggio warm-up', 'Follow the chord tones on every bar, starting from different triad notes.',
     1, harmony, 'arpeggio', 'dominant', 'up', 72,
-    'Follow the triad notes on the highlighted frets.',
-    'Listen to the first bar over the minor home chord.',
-    'On the arpeggio bar, play along with the highlighted notes of V. The demo plays one note at a time.',
-    'Try Descending to reverse the note order, or change Chords to practise a different triad.'),
+    'Follow the highlighted chord tones.',
+    'Play the arpeggio over each chord. The default changes the starting note and length from bar to bar.',
+    'Set Notes per arpeggio or Start on to repeat a pattern. Choose Every other chord to leave a bar for your own phrase.',
+    'Try Descending to reverse the direction, or change Chords to practise a different progression.'),
   preset('target-ladder', 'Chord-tone progression', 'Start with one landing, then learn to choose chord tones without the guide.',
     1, harmony, 'target-ladder', 'dominant', 'up', 76,
     'Improvise on the home bar. Land on beat 1 when the chord changes.',
@@ -141,6 +142,17 @@ export const IMPROV_PRESETS: readonly ImprovPreset[] = [
     'Play a short phrase in the current shape.',
     'Read the next shape below the fretboard. Switch on the next bar; the default sequence skips a box.',
     'Use a rest before the shift if you need extra time to move.'),
+  preset('mode-cycle', 'Seven modes up and back', 'Alternate ascending and descending through the relative modes of one major key.',
+    3, modes, 'mode-cycle', 'changes', 'up', 72,
+    'Ascend in Ionian, then descend in Dorian.',
+    'Choose a major key. Play eight eighth notes, from tonic to octave or from octave to tonic.',
+    'Change to the next mode each bar. After Locrian, work back through the modes to Ionian.'),
+  preset('parallel-modes', 'Parallel modes across the neck', 'Keep one tonic and aim for each mode’s chord tones on the whole neck.',
+    3, modes, 'parallel-modes', 'changes', 'up', 72,
+    'Play in the displayed mode and aim for its chord tones.',
+    'Choose a tonic. Play a short line using the active mode’s notes.',
+    'Land on a highlighted chord tone. Try the same phrase in a different register.',
+    'Compare all seven modes as they cycle, or select one mode to stay with it.'),
   preset('lick', 'Finish a lick starter', 'Learn an original short motif, then write your own ending in time.',
     2, motifs, 'lick', 'changes', 'up', 76,
     'Copy the starter and invent an ending.',

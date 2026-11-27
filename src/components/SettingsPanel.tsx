@@ -2,6 +2,8 @@ import React, { useState, useRef } from 'react';
 import { useGuitarStore } from '../stores/guitarStore';
 import { useProgressStore } from '../stores/progressStore';
 import { useThemeStore } from '../stores/themeStore';
+import { useImprovPreferences } from '../stores/improvPreferences';
+import { IMPROV_KEYS } from '../data/improvKeys';
 import { Instrument } from '../types/guitar';
 import TuningPicker from './TuningPicker';
 import { SunIcon, MoonIcon, MonitorIcon } from './icons';
@@ -21,6 +23,8 @@ const SettingsPanel: React.FC = () => {
 
   const { resetProgress, exportData, importData } = useProgressStore();
   const { theme, setTheme } = useThemeStore();
+  const startingKey = useImprovPreferences(state => state.startingKey);
+  const setStartingKey = useImprovPreferences(state => state.setStartingKey);
 
   const handleInstrumentChange = (inst: Instrument) => {
     setInstrument(inst);
@@ -178,6 +182,19 @@ const SettingsPanel: React.FC = () => {
             </span>
           </label>
         </div>
+      </div>
+
+      <div>
+        <h4 className="font-medium mb-3 text-fg-strong">Improv Studio</h4>
+        <label className="grid gap-2 text-sm text-fg-muted">
+          Starting key
+          <select className="w-full rounded-lg border border-line bg-surface p-2 text-fg" value={startingKey}
+            onChange={event => setStartingKey(event.target.value)}>
+            {IMPROV_KEYS.map(key => <option key={key} value={key}>{key === 'A' ? 'A (default)' : key}</option>)}
+            <option value="random">Random · rotate through all keys</option>
+          </select>
+        </label>
+        <p className="mt-2 text-xs text-fg-muted">The tonic for each new Studio exercise. Change it for the current exercise under Set the scene.</p>
       </div>
 
       {/* Data Management */}

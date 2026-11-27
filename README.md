@@ -16,15 +16,17 @@ Select **How to play** next to the exercise picker for the steps and cues for th
 
 Use **Set the scene** and **Backing track** to configure the session. On desktop, both panels sit to the right of the neck. On narrower screens or in fullscreen, they sit below it.
 
+During playback, changes to the exercise, chords, key, strings, or phrasing start a new count-in and resume the session. **Settings → Improv Studio → Starting key** defaults to A minor for minor drills. Choose a fixed key or **Random** to rotate through all 12 keys during a Studio visit. The backing starts at 100%; changes to **Backing volume** carry over to other exercises and visits.
+
 - **Chord targets** — Start with one marked landing, add a second on beat 3, choose a chord tone, or find one by ear. Restrict practice to a string pair or rotate pairs.
 - **Rhythm and phrasing** — Echo rhythms with your own notes, copy a melody, or use multi-bar play, hold, and rest cues. Notation shows where phrases cross bar lines.
-- **Neck navigation** — Use the current and next shape outlines, shared notes, and connector cues. Zoom out for the whole neck or enter fullscreen to focus on the exercise.
+- **Neck navigation** — Wide is the default. In shape-switching drills, Wide and Full neck show other shapes faintly. Choose Notes, Intervals, or Degrees to label the active chord and nearby notes. The connector drill lets you choose how many shapes and chords to connect.
 - **Motifs and colour** — Start an original motif on any beat. Use its tab to transfer it to another box or resolve it over the next chord. Explore chord tones, extensions, the added 2, and the blues b5.
-- **Practice and comparison** — Choose a groove, harmony, key, and tempo. Set a loop goal, rate the drill, or compare two microphone takes. Takes and progress stay in the browser.
+- **Modes and arpeggios** — Alternate ascent and descent through the seven relative modes, or keep one tonic and compare parallel modes across the whole neck. Arpeggio warm-up plays every chord by default and varies the length and starting chord tone. Set either option for focused practice.
 
 Chord numerals refer to the parent major key. For example, A minor pentatonic goes with C major here: V is G, iii is Em, and I is C.
 
-Open **Loop arrangement** and select a bar to set the starting point or jump there during playback. Only uninterrupted passes from bar 1 count toward a loop goal. **Restart** and microphone takes always begin at bar 1. Use **Backing volume** to adjust the app level separately from your device volume.
+Open **Loop arrangement** and choose a bar to set the starting point or jump there during playback. Only uninterrupted passes from bar 1 count toward a loop goal. **Restart** and microphone takes always begin at bar 1. Set a loop goal, rate the drill, or compare two microphone takes. Takes and progress stay in the browser.
 
 ### Fretboard & Scales
 - **Note identification** — Timed fretboard note quizzes at 3 difficulty levels (first position, full neck, extended range)
@@ -46,7 +48,7 @@ Open **Loop arrangement** and select a bar to set the starting point or jump the
 - **Interval recognition** — Perfect 4th/5th, major/minor 3rds, and all intervals within an octave
 
 ### Modes
-- **Modal practice** — Dorian, Mixolydian, Lydian, Phrygian, Aeolian with drone backing and characteristic note emphasis
+- **Modal practice** — Pick a mode and key beside the neck on desktop. Open the mode details for its formula and characteristic note. Use the drone to hear the pitches against the tonic.
 - **Parallel mode comparison** — Compare all 7 modes from the same root
 
 ### Tools

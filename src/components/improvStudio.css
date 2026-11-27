@@ -93,6 +93,7 @@
 .legend-added { --neck-swatch: #ffad7e; }
 .legend-next-box { --neck-swatch: var(--improv-next-shape); }
 .legend-shared { --neck-swatch: linear-gradient(90deg, var(--neck-scale) 50%, var(--improv-next-shape) 50%); }
+.legend-context-shape { --neck-swatch: var(--neck-scale); opacity: .6; }
 .improv-board-wrap { padding: 5px 8px 0; }
 .is-wide-neck .improv-neck-svg { min-width: 480px; }
 .is-whole-neck .improv-neck-svg { min-width: 738px; }
@@ -101,6 +102,8 @@
 .improv-shape-outline { fill: none; stroke-width: 1.5; }
 .improv-shape-outline.is-current { stroke: var(--neck-scale); }
 .improv-shape-outline.is-next { stroke: var(--improv-next-shape); stroke-dasharray: 4 3; }
+.improv-shape-outline.is-context { stroke: var(--neck-scale); opacity: .22; }
+.improv-context-note { fill: var(--neck-scale); opacity: .38; }
 .improv-path-line { fill: none; stroke: #f6bd60; stroke-width: 2; stroke-dasharray: 4 5; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
 .improv-note-mark[role="button"] { cursor: pointer; }
 .improv-note-mark circle { fill: var(--neck-scale); stroke: #d9ecff; stroke-width: 1; }
@@ -213,6 +216,7 @@
 .improv-groove-control select { width: 100%; min-width: 0; min-height: 40px; padding: 0 9px; border: 1px solid var(--border-subtle); border-radius: 7px; background: var(--surface); color: var(--text-strong); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .improv-control-grid select:disabled,
 .improv-groove-control select:disabled { background: var(--surface-sunken, #f1f5f9); color: var(--improv-muted); }
+.improv-label-display { margin-top: 12px; }
 .improv-overlay-control { min-width: 0; margin: 12px 0 0; padding: 0; border: 0; }
 .improv-overlay-control legend { margin-bottom: 7px; color: var(--improv-muted); font-size: 9px; }
 .improv-overlay-control > div { display: flex; flex-wrap: wrap; gap: 5px; }

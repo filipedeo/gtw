@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState, type Ref } from 'react';
-import { Chord } from 'tonal';
+import { Chord, Note } from 'tonal';
 import type { Exercise } from '../types/exercise';
-import {
-  buildImprovPlan,
-  IMPROV_KEYS,
-} from '../lib/improvTheory';
+import type { DisplayMode } from '../types/guitar';
+import { buildImprovPlan, IMPROV_MODES } from '../lib/improvTheory';
+import { IMPROV_KEYS } from '../data/improvKeys';
 import { useImprovTransport } from '../hooks/useImprovTransport';
 import type {
   ImprovBar,
@@ -13,6 +12,7 @@ import type {
   ImprovHarmony,
   ImprovMark,
   ImprovMarkKind,
+  ImprovMode,
   ImprovPosition,
   ImprovShape,
   ImprovShapeGuide,
@@ -21,12 +21,16 @@ import type {
   ImprovSettings,
   ImprovVariation,
 } from '../types/improv';
-import { IMPROV_PRESETS } from '../data/improvPresets';
+import { IMPROV_PRESETS, type ImprovPreset } from '../data/improvPresets';
 import { MOTIFS, PHRASES, type ImprovMotifId, type ImprovPhraseId } from '../data/improvMaterial';
 import { useExerciseStore } from '../stores/exerciseStore';
+import { useGuitarStore } from '../stores/guitarStore';
+import { useImprovPreferences } from '../stores/improvPreferences';
+import { getDegreeLabel } from '../utils/degreeLabels';
 import ImprovTakes from './ImprovTakes';
 import { ImprovRhythm, ImprovTab } from './ImprovNotation';
 import { ImprovPractice } from './ImprovPractice';
+import DisplayModeToggle from './DisplayModeToggle';
 import CourseHeader from './CourseHeader';
 import { NeckGrid, NeckToolbar } from './NeckView';
 import './improvStudio.css';
@@ -55,6 +59,7 @@ const CUE_LABELS = {
   anchor: 'Stay inside the triad', listen: 'Listen', answer: 'Your turn',
   phrase: 'Follow the beat cues', connect: 'Connect the shapes',
   switch: 'Move on cue', lick: 'Develop the motif', colour: 'Try a colour tone',
+  mode: 'Play the mode',
 };
 const MARK_PRIORITY: Record<ImprovMarkKind, number> = {
   scale: 0, chord: 1, added: 2, path: 3, blue: 4, extension: 5, target: 6,
@@ -123,10 +128,19 @@ const BAR_ROLES: Record<ImprovBar['cue'], string> = {
   improvise: 'Improvise', target: 'Land', arpeggio: 'Arpeggio', anchor: 'Triad only',
   listen: 'Listen', answer: 'Your turn', phrase: 'Phrase', connect: 'Connect',
   switch: 'Move shapes', lick: 'Play motif', colour: 'Explore colour',
+  mode: 'Mode',
 };
 
 function stringNames(strings: readonly number[]) {
   return [...strings].sort((a, b) => b - a).map(string => STRING_NAMES[string - 1]).join(' + ');
+}
+
+function modeName(mode: ImprovMode) {
+  return mode[0].toUpperCase() + mode.slice(1);
+}
+
+function barRole(bar: ImprovBar) {
+  return bar.mode ? `${bar.tonic} ${modeName(bar.mode)}` : BAR_ROLES[bar.cue];
 }
 
 function shapeDirection(guide: ImprovShapeGuide, next: ImprovShapeGuide) {
@@ -143,7 +157,7 @@ function BarCue({ bar, current, beat, progress, countIn, position, lookAhead }: 
   position?: string;
   lookAhead?: string;
 }) {
-  const role = countIn ? 'Count-in' : BAR_ROLES[bar.cue];
+  const role = countIn ? 'Count-in' : barRole(bar);
   return <div className={`improv-bar-cue${current ? ' is-now' : ''}`} role="group" aria-label={`${current ? 'Current' : 'Next'} bar: ${role}, ${bar.chord.symbol}`}>
     <div className="improv-bar-cue-heading">
       <span>{current ? 'Now' : 'Next'}</span>
@@ -202,6 +216,10 @@ function Board({
   interactive,
   guide,
   nextGuide,
+  contextShapes,
+  displayMode,
+  chordSymbol,
+  nextChordSymbol,
   strings,
   connector,
   onPreview,
@@ -217,6 +235,10 @@ function Board({
   interactive: boolean;
   guide: ImprovShapeGuide;
   nextGuide?: ImprovShapeGuide;
+  contextShapes?: readonly ImprovShapeGuide[];
+  displayMode: DisplayMode;
+  chordSymbol: string;
+  nextChordSymbol: string;
   strings: readonly number[];
   connector?: number;
 }) {
@@ -272,6 +294,30 @@ function Board({
     if (!previous || MARK_PRIORITY[mark.kind] > MARK_PRIORITY[previous.kind]) visibleMarks.set(id, mark);
   }
 
+  const contextNotes = new Set<number>();
+  if (contextShapes && overlays.has('scale')) {
+    const shifts = firstFret === 0 && boardEnd === 22 ? [-12, 0, 12] : [0];
+    for (const box of contextShapes) {
+      for (const { string, fret } of box.positions) {
+        if (!strings.includes(string)) continue;
+        for (const shift of shifts) {
+          const shifted = fret + shift;
+          const id = string * 23 + shifted;
+          if (shifted >= firstFret && shifted <= boardEnd && !visibleMarks.has(id)) contextNotes.add(id);
+        }
+      }
+    }
+  }
+
+  const currentChord = displayMode === 'notes' ? undefined : Chord.get(chordSymbol);
+  const upcomingChord = nextChordSymbol === chordSymbol || displayMode === 'notes' ? currentChord : Chord.get(nextChordSymbol);
+  function pitchLabel(point: ImprovPosition, chord = currentChord) {
+    if (displayMode === 'notes' || !chord?.tonic) return point.note;
+    const pitch = point.midi % 12;
+    const spelling = chord.notes.find(note => Note.chroma(note) === pitch) ?? point.note;
+    return getDegreeLabel(chord.tonic, spelling, (pitch - Note.chroma(chord.tonic)! + 12) % 12, displayMode);
+  }
+
   return (
     <NeckGrid ref={ref} className="improv-neck-svg" width={width} height={height} left={left} right={width - right}
       firstFret={firstFret} lastFret={boardEnd} strings={STANDARD_TUNING_LABELS} xAt={xAt} noteX={noteX}
@@ -282,9 +328,16 @@ function Board({
           <rect key={string} x={left + 2} y={yAt(string) - 10} width={boardWidth - 4} height="20" className="improv-string-band" />,
         )}
         {connector && <rect x={left + 2} y={yAt(connector) - 6} width={boardWidth - 4} height="12" rx="6" className="improv-connector-band" />}
+        {overlays.has('scale') && contextShapes?.map(box =>
+          box.shape !== guide.shape && box.shape !== nextGuide?.shape
+            ? <React.Fragment key={box.shape}>{outline(box, 'improv-shape-outline is-context')}</React.Fragment>
+            : null,
+        )}
         {nextGuide && outline(nextGuide, 'improv-shape-outline is-next')}
         {nextGuide && outline(guide, 'improv-shape-outline is-current')}
       </>}>
+      {Array.from(contextNotes, id => <circle key={id} cx={noteX(id % 23)} cy={yAt(Math.floor(id / 23))}
+        r="4" className="improv-context-note" aria-hidden="true" />)}
       {overlays.has('path') && path.map((point, index) => {
         const next = path[index + 1];
         if (!next || point.fret < firstFret || point.fret > boardEnd || next.fret < firstFret || next.fret > boardEnd) return null;
@@ -292,7 +345,8 @@ function Board({
       })}
       {Array.from(visibleMarks, ([id, mark]) => {
         const preview = () => onPreview(mark.midi);
-        const label = `${mark.note}, string ${mark.string}, fret ${mark.fret}${shared.has(id) ? ', shared by both shapes' : ''}`;
+        const noteLabel = pitchLabel(mark);
+        const label = `${noteLabel}, string ${mark.string}, fret ${mark.fret}${shared.has(id) ? ', shared by both shapes' : ''}`;
         return <g key={id} className={`improv-note-mark improv-note-${mark.kind}${mark.kind === 'scale' && nextOnly.has(id) ? ' is-next-shape' : ''}`} role={interactive ? 'button' : undefined} tabIndex={interactive ? 0 : undefined} aria-label={interactive ? `${label}; preview` : undefined} onClick={interactive ? preview : undefined} onKeyDown={interactive ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); preview(); } } : undefined}>
           <title>{label}</title>
           <circle className="improv-note-hit-area" cx={noteX(mark.fret)} cy={yAt(mark.string)} r="16" />
@@ -300,20 +354,60 @@ function Board({
           {shared.has(id) && (mark.kind === 'scale'
             ? <path d="M0,-11 A11,11 0 0,1 0,11 Z" transform={`translate(${noteX(mark.fret)} ${yAt(mark.string)})`} className="improv-shared-note" />
             : <circle cx={noteX(mark.fret)} cy={yAt(mark.string)} r={mark.kind === 'target' ? 15 : 13} className="improv-shared-ring" />)}
-          <text x={noteX(mark.fret)} y={yAt(mark.string)} className="neck-note-label">{mark.note}</text>
+          <text x={noteX(mark.fret)} y={yAt(mark.string)} className="neck-note-label">{noteLabel}</text>
         </g>;
       })}
       {upcomingNote && upcomingNote.fret >= firstFret && upcomingNote.fret <= firstFret + fretCount && <g className="improv-upcoming-note" pointerEvents="none">
         <circle cx={noteX(upcomingNote.fret)} cy={yAt(upcomingNote.string)} r="14" />
-        <text x={noteX(upcomingNote.fret)} y={yAt(upcomingNote.string)} className="neck-note-label">{upcomingNote.note}</text>
+        <text x={noteX(upcomingNote.fret)} y={yAt(upcomingNote.string)} className="neck-note-label">{pitchLabel(upcomingNote, upcomingChord)}</text>
       </g>}
       {activeNote && activeNote.fret >= firstFret && activeNote.fret <= firstFret + fretCount && <g className="improv-active-note" pointerEvents="none">
         <circle cx={noteX(activeNote.fret)} cy={yAt(activeNote.string)} r="16" />
-        <text x={noteX(activeNote.fret)} y={yAt(activeNote.string)} className="neck-note-label">{activeNote.note}</text>
+        <text x={noteX(activeNote.fret)} y={yAt(activeNote.string)} className="neck-note-label">{pitchLabel(activeNote)}</text>
       </g>}
       {visibleMarks.size === 0 && !activeNote && !upcomingNote && <text x={width / 2} y={height / 2} textAnchor="middle" className="improv-board-empty">No notes in this view</text>}
     </NeckGrid>
   );
+}
+
+function shuffledKeys() {
+  const keys = [...IMPROV_KEYS];
+  for (let i = keys.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [keys[i], keys[j]] = [keys[j], keys[i]];
+  }
+  return keys;
+}
+
+function defaultScene(preset: ImprovPreset | undefined, key: string) {
+  return {
+    key,
+    variation: preset?.variation ?? 'up' as ImprovVariation,
+    harmony: preset?.harmony ?? 'dominant' as ImprovHarmony,
+    shape: 1 as ImprovShape,
+    bpm: preset?.bpm ?? 84,
+    groove: 'pocket' as ImprovGroove,
+    targetStage: 'fixed' as ImprovTargetStage,
+    stringBand: 'all' as ImprovStringBand,
+    shapeMotion: '' as NonNullable<ImprovSettings['shapeMotion']> | '',
+    barsPerShape: 1 as 1 | 2,
+    connectorString: 0,
+    connectorSpan: 2 as NonNullable<ImprovSettings['connectorSpan']>,
+    connectorChordSpan: '' as NonNullable<ImprovSettings['connectorChordSpan']> | '',
+    arpeggioCadence: 'all' as NonNullable<ImprovSettings['arpeggioCadence']>,
+    arpeggioLength: 0,
+    arpeggioStart: 0 as NonNullable<ImprovSettings['arpeggioStart']> | 0,
+    modalMode: '' as ImprovMode | '',
+    phrasing: '' as ImprovPhraseId | '',
+    motif: '' as ImprovMotifId | '',
+    motifBeat: 1 as 1 | 2 | 3 | 4,
+    motifRhythm: 'written' as 'written' | 'syncopated',
+    roundLimit: 0,
+  };
+}
+
+function defaultOverlays(preset?: ImprovPreset): Set<Overlay> {
+  return new Set(['scale', 'chord', 'target', 'path', 'extension', ...(preset?.variation === 'blues' ? ['blue' as const] : [])]);
 }
 
 const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise, headingRef }) => {
@@ -322,33 +416,39 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise, headingRef }) => 
     [exercise.id],
   );
   const drill = preset?.drill ?? 'arpeggio';
-  const [variation, setVariation] = useState<ImprovVariation>(preset?.variation ?? 'up');
-  const [harmony, setHarmony] = useState<ImprovHarmony>(preset?.harmony ?? 'dominant');
-  const [key, setKey] = useState('A');
-  const [shape, setShape] = useState<ImprovShape>(1);
-  const [bpm, setBpm] = useState(preset?.bpm ?? 84);
-  const [groove, setGroove] = useState<ImprovGroove>('pocket');
-  const [volume, setVolume] = useState(0.38);
-  const [zoom, setZoom] = useState<'focus' | 'wide' | 'whole'>('focus');
-  const [overlays, setOverlays] = useState<Set<Overlay>>(() => new Set([
-    'scale', 'chord', 'target', 'path', 'extension', ...(preset?.variation === 'blues' ? ['blue' as const] : []),
-  ]));
+  const startingKey = useImprovPreferences(state => state.startingKey);
+  const volume = useImprovPreferences(state => state.volume);
+  const setVolume = useImprovPreferences(state => state.setVolume);
+  const displayMode = useGuitarStore(state => state.displayMode);
+  const [keys] = useState(shuffledKeys);
+  const [selection, setSelection] = useState({ exerciseId: exercise.id, startingKey, visit: 0 });
+  const [savedScene, setScene] = useState(() => defaultScene(preset, startingKey === 'random' ? keys[0] : startingKey));
+  const change = (patch: Partial<typeof savedScene>) => setScene(previous => ({ ...previous, ...patch }));
+  const [capturing, setCapturing] = useState(false);
+  let scene = savedScene;
+  const [zoom, setZoom] = useState<'focus' | 'wide' | 'whole'>('wide');
+  const [overlays, setOverlays] = useState(() => defaultOverlays(preset));
   const [showLegend, setShowLegend] = useState(false);
   const [showLoop, setShowLoop] = useState(false);
-  const [targetStage, setTargetStage] = useState<ImprovTargetStage>('fixed');
-  const [stringBand, setStringBand] = useState<ImprovStringBand>('all');
-  const [shapeMotion, setShapeMotion] = useState<NonNullable<ImprovSettings['shapeMotion']> | ''>('');
-  const [barsPerShape, setBarsPerShape] = useState<1 | 2>(1);
-  const [connectorString, setConnectorString] = useState(0);
-  const [phrasing, setPhrasing] = useState<ImprovPhraseId | ''>('');
-  const [motif, setMotif] = useState<ImprovMotifId | ''>('');
-  const [motifBeat, setMotifBeat] = useState<1 | 2 | 3 | 4>(1);
-  const [motifRhythm, setMotifRhythm] = useState<'written' | 'syncopated'>('written');
-  const [roundLimit, setRoundLimit] = useState(0);
+  const exerciseChanged = selection.exerciseId !== exercise.id;
+  if (exerciseChanged || (!capturing && selection.startingKey !== startingKey)) {
+    const visit = selection.startingKey === startingKey ? selection.visit + 1 : 0;
+    const tonic = startingKey === 'random' ? keys[visit % keys.length] : startingKey;
+    setSelection({ exerciseId: exercise.id, startingKey, visit });
+    scene = exerciseChanged ? defaultScene(preset, tonic) : { ...savedScene, key: tonic };
+    setScene(scene);
+    if (exerciseChanged) {
+      setOverlays(defaultOverlays(preset));
+      setZoom('wide');
+      setCapturing(false);
+    }
+  }
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState(false);
   const studioRef = useRef<HTMLElement>(null);
-  const [capturing, setCapturing] = useState(false);
+  const { variation, harmony, key, shape, bpm, groove, targetStage, stringBand, shapeMotion, barsPerShape,
+    connectorString, connectorSpan, connectorChordSpan, arpeggioCadence, arpeggioLength, arpeggioStart, modalMode,
+    phrasing, motif, motifBeat, motifRhythm, roundLimit } = scene;
   const setExercise = useExerciseStore(state => state.setCurrentExercise);
   const settings = useMemo<ImprovSettings>(() => ({
     drill,
@@ -362,18 +462,24 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise, headingRef }) => 
     shapeMotion: shapeMotion || undefined,
     barsPerShape,
     connectorString: connectorString || undefined,
+    connectorSpan,
+    connectorChordSpan: connectorChordSpan || undefined,
+    arpeggioCadence,
+    arpeggioLength: arpeggioLength || undefined,
+    arpeggioStart: arpeggioStart || undefined,
+    modalMode: modalMode || undefined,
     phrasing: phrasing || undefined,
     motif: motif || undefined,
     motifBeat: motif ? motifBeat : undefined,
     motifRhythm: motif ? motifRhythm : undefined,
     seed: exercise.id.split('').reduce((seed, character) => (seed * 31 + character.charCodeAt(0)) | 0, 7),
-  }), [drill, variation, harmony, key, shape, exercise.id, targetStage, stringBand,
-    shapeMotion, barsPerShape, connectorString, phrasing, motif, motifBeat, motifRhythm]);
+  }), [drill, variation, harmony, key, shape, exercise.id, targetStage, stringBand, shapeMotion, barsPerShape,
+    connectorString, connectorSpan, connectorChordSpan, arpeggioCadence, arpeggioLength, arpeggioStart, modalMode, phrasing, motif, motifBeat, motifRhythm]);
   const plan = useMemo(() => buildImprovPlan(settings), [settings]);
 
-  const transport = useImprovTransport(plan, bpm, groove, volume, drill === 'free' ? undefined : roundLimit || undefined);
+  const transport = useImprovTransport(exercise.id, plan, bpm, groove, volume, drill === 'free' ? undefined : roundLimit || undefined);
   const isPlaying = transport.status !== 'idle';
-  const locked = isPlaying || capturing;
+  const locked = capturing;
   const live = isPlaying && transport.step >= 0;
   const countIn = transport.status === 'playing' && !live;
   const frame = plan.frames[live ? transport.step : transport.startBar * FRAME_COUNT];
@@ -382,7 +488,9 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise, headingRef }) => 
   const nextBar = plan.bars[nextBarIndex];
   const guide = activeBar.guide;
   const nextGuide = nextBar.guide;
-  const moves = guide.shape !== nextGuide.shape || guide.minFret !== nextGuide.minFret;
+  const modal = drill === 'mode-cycle' || drill === 'parallel-modes';
+  const moves = !modal && (guide.shape !== nextGuide.shape || guide.minFret !== nextGuide.minFret);
+  const contextShapes = zoom !== 'focus' && drill === 'shape-switch' ? plan.shapes : undefined;
   const earOnly = drill === 'target-ladder' && targetStage === 'ear';
   const activeNote = live ? frame.activeNote : undefined;
   const nextTarget = nextBar.landings[0]?.note;
@@ -396,13 +504,19 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise, headingRef }) => 
   const combinedStart = Math.min(firstFret, nextGuide.minFret);
   const combinedEnd = Math.max(lastFret, nextGuide.maxFret);
   const compareShapes = moves && (zoom !== 'focus' || combinedEnd - combinedStart <= 10 || drill === 'connect');
-  if (zoom === 'whole') {
+  if (modal || zoom === 'whole') {
     firstFret = 0;
     lastFret = 22;
   } else {
     if (compareShapes) {
       firstFret = combinedStart;
       lastFret = combinedEnd;
+    }
+    if (contextShapes) {
+      for (const box of contextShapes) {
+        firstFret = Math.min(firstFret, box.minFret);
+        lastFret = Math.max(lastFret, box.maxFret);
+      }
     }
     for (const point of frame.path) {
       firstFret = Math.min(firstFret, point.fret);
@@ -433,15 +547,16 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise, headingRef }) => 
   const nextPosition = nextStrings.length < 6 ? stringNames(nextStrings) : undefined;
   const moveCue = moves ? `Shape ${guide.shape} ${shapeDirection(guide, nextGuide)} ${nextGuide.shape}` : undefined;
   const showNoteRun = activeBar.rhythm.length > 0 || nextBar.rhythm.length > 0;
-  const backingDescription = `${plan.minorTonic} minor · ${bpm} BPM · ${groove}`;
-  const takeSignature = useMemo(() => `v1:${backingDescription}:${plan.bars.map(bar => bar.chord.symbol).join(',')}`,
-    [backingDescription, plan]);
+  const backingKey = modal ? `${key} ${drill === 'mode-cycle' ? 'major' : 'tonic'}` : `${plan.minorTonic} minor`;
+  const backingDescription = `${backingKey} · ${bpm} BPM · ${groove}`;
   const status = transport.status === 'starting' ? 'Starting audio…'
     : countIn ? 'One-bar count-in' : live ? CUE_LABELS[frame.cue] : 'Ready to play';
   const startLabel = transport.startBar ? `Start at bar ${transport.startBar + 1}`
     : transport.rounds > 0 ? 'Repeat session' : 'Start session';
   const defaultsChanged = preset && (variation !== preset.variation || harmony !== preset.harmony
-    || targetStage !== 'fixed' || stringBand !== 'all' || shapeMotion || barsPerShape !== 1 || connectorString || phrasing || motif);
+    || targetStage !== 'fixed' || stringBand !== 'all' || shapeMotion || barsPerShape !== 1
+    || connectorString || connectorSpan !== 2 || connectorChordSpan || phrasing || motif || modalMode
+    || arpeggioCadence !== 'all' || arpeggioLength || arpeggioStart);
 
   useEffect(() => {
     const syncFullscreen = () => setFullscreen(studioRef.current === document.fullscreenElement);
@@ -495,7 +610,7 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise, headingRef }) => 
       </select>
       {drill === 'target-ladder' && <label className="improv-ladder-level">
         <span>Target level</span>
-        <select value={targetStage} disabled={locked} onChange={event => setTargetStage(event.target.value as ImprovTargetStage)}>
+        <select value={targetStage} disabled={locked} onChange={event => change({ targetStage: event.target.value as ImprovTargetStage })}>
           {TARGET_STAGES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </select>
       </label>}
@@ -527,9 +642,9 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise, headingRef }) => 
     <section className="neck-panel" aria-label="Guitar neck and playing timeline">
       <NeckToolbar instrument="guitar" detail="Standard tuning">
         <div className="improv-stage-actions">
-          <div className="improv-segment" role="group" aria-label="Neck zoom">
-            {(['focus', 'wide', 'whole'] as const).map((mode) => <button key={mode} type="button" aria-pressed={zoom === mode} onClick={() => setZoom(mode)}>{mode === 'focus' ? 'Focus' : mode === 'wide' ? 'Wide' : 'Full neck'}</button>)}
-          </div>
+          {!modal && <div className="improv-segment" role="group" aria-label="Neck zoom">
+            {(['focus', 'wide', 'whole'] as const).map(mode => <button key={mode} type="button" aria-pressed={zoom === mode} onClick={() => setZoom(mode)}>{mode === 'focus' ? 'Focus' : mode === 'wide' ? 'Wide' : 'Full neck'}</button>)}
+          </div>}
           <button className="improv-legend-button" type="button" aria-expanded={showLegend} onClick={() => setShowLegend((shown) => !shown)}>Legend</button>
           {document.fullscreenEnabled && <button className="improv-legend-button improv-fullscreen-button" type="button"
             aria-label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'} aria-pressed={fullscreen} onClick={() => void toggleFullscreen()}
@@ -547,12 +662,16 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise, headingRef }) => 
         <BarCue bar={countIn ? activeBar : nextBar} current={false} position={countIn ? currentPosition : nextPosition}
           lookAhead={countIn ? undefined : moveCue} />
       </div>
-      <div className={`neck-scroll improv-board-wrap ${zoom !== 'focus' ? `is-${zoom}-neck` : ''}`} tabIndex={zoom === 'focus' ? undefined : 0}
-        data-neck-scroll role={zoom === 'focus' ? undefined : 'region'} aria-label={zoom === 'focus' ? undefined : 'Scrollable guitar neck'}>
+      <div className={`neck-scroll improv-board-wrap ${modal || zoom === 'whole' ? 'is-whole-neck' : zoom === 'wide' ? 'is-wide-neck' : ''}`}
+        tabIndex={modal || zoom !== 'focus' ? 0 : undefined}
+        data-neck-scroll role={modal || zoom !== 'focus' ? 'region' : undefined} aria-label={modal || zoom !== 'focus' ? 'Scrollable guitar neck' : undefined}>
         <Board marks={frame.marks} activeNote={activeNote} upcomingNote={upcomingNote} path={frame.path}
           overlays={overlays} firstFret={firstFret} fretCount={lastFret - firstFret} onPreview={transport.preview}
-          interactive={!locked && !earOnly} guide={guide} nextGuide={compareShapes ? nextGuide : undefined} strings={strings} connector={connector} />
+          interactive={!isPlaying && !locked && !earOnly} guide={guide} nextGuide={compareShapes ? nextGuide : undefined}
+          strings={strings} connector={connector} contextShapes={contextShapes} displayMode={displayMode}
+          chordSymbol={activeBar.chord.symbol} nextChordSymbol={nextBar.chord.symbol} />
       </div>
+      {!modal && <>
       <div className="improv-minimap" aria-label="Whole-neck position overview">
         <span className="improv-minimap-title">POSITION MAP</span>
         <ShapeMap shapes={plan.shapes} guide={guide} next={nextGuide} />
@@ -560,11 +679,13 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise, headingRef }) => 
       </div>
       <div className="improv-position-row" role="group" aria-label="Fretboard position">
         <span>SHAPE</span>
-        {plan.shapes.map(({ shape: value }) => <button key={value} type="button" aria-label={`Shape ${value}`} aria-pressed={frame.shape === value} disabled={locked} onClick={() => setShape(value)}>{value}</button>)}
+        {plan.shapes.map(({ shape: value }) => <button key={value} type="button" aria-label={`Shape ${value}`} aria-pressed={frame.shape === value} disabled={locked} onClick={() => change({ shape: value })}>{value}</button>)}
         <span className="improv-position-caption">{(connector ? `${STRING_NAMES[connector - 1]} connector · ` : '') + `Frets ${guide.minFret}–${guide.maxFret}`}</span>
       </div>
+      </>}
       {showLegend && <div className="neck-legend improv-legend" id="improv-legend">
-        <span><i className="legend-pentatonic" /> Current shape</span>
+        <span><i className="legend-pentatonic" /> {modal ? 'In the mode' : 'Current shape'}</span>
+        {contextShapes && <span><i className="legend-context-shape" /> Other shapes</span>}
         {compareShapes && <><span><i className="legend-next-box" /> Next shape</span><span><i className="legend-shared" /> Shared note</span></>}
         {!earOnly && <><span><i className="legend-triad" /> Chord tone</span><span><i className="legend-target" /> Landing target</span>
           <span><i className="legend-added" /> Added second</span><span><i className="legend-colour" /> Colour tone</span>
@@ -579,7 +700,7 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise, headingRef }) => 
         <ImprovTab events={activeBar.tab} activeTick={live ? transport.step % FRAME_COUNT : undefined} label={`Motif tab · ${BAR_ROLES[activeBar.cue]}`} />
       </div>}
       <details className="improv-timeline" onToggle={event => setShowLoop(event.currentTarget.open)}>
-        <summary>Loop arrangement <span>{plan.bars.length} bars · {plan.minorTonic} minor</span></summary>
+        <summary>Loop arrangement <span>{plan.bars.length} {plan.bars.length === 1 ? 'bar' : 'bars'} · {backingKey}</span></summary>
         {showLoop && <>
           <p className="improv-timeline-hint" id="improv-timeline-hint">{capturing
             ? 'Takes start at bar 1. Bar jumps are off while a take is open.'
@@ -589,10 +710,10 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise, headingRef }) => 
             {plan.bars.map((bar, barIndex) => {
               const isCurrent = frame.bar === barIndex;
               return <button type="button" className={`improv-bar ${isCurrent ? 'is-current' : ''}`} key={barIndex}
-                aria-current={isCurrent ? 'step' : undefined} aria-label={`Bar ${barIndex + 1}: ${bar.chord.symbol}, ${CUE_LABELS[bar.cue]}`}
+                aria-current={isCurrent ? 'step' : undefined} aria-label={`Bar ${barIndex + 1}: ${bar.chord.symbol}, ${bar.mode ? barRole(bar) : CUE_LABELS[bar.cue]}`}
                 disabled={capturing || transport.status === 'starting'} onClick={() => transport.seek(barIndex)}>
                 <span className="improv-bar-label"><strong>{bar.chord.symbol}</strong><span>{bar.chord.degree} · {barIndex + 1}</span></span>
-                <span className="improv-bar-role">{BAR_ROLES[bar.cue]} · shape {bar.shape}</span>
+                <span className="improv-bar-role">{barRole(bar)}{!bar.mode && ` · shape ${bar.shape}`}</span>
                 <span className="improv-bar-grid" aria-hidden="true">{Array.from({ length: FRAME_COUNT }, (_, tick) => (
                   <i key={tick} className={`${bar.hits.includes(tick) ? 'has-hit' : ''} ${isCurrent && live && transport.step % FRAME_COUNT === tick ? 'is-playhead' : ''}`} />
                 ))}</span>
@@ -605,57 +726,89 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise, headingRef }) => 
 
     <section className="improv-controls" aria-label="Exercise and playback controls">
       <div className="improv-control-panel improv-setup-panel">
-        <div className="improv-panel-heading"><span>SET THE SCENE</span><small>Configure before playback</small></div>
+        <div className="improv-panel-heading"><span>SET THE SCENE</span><small>{locked ? 'Locked during a take' : 'Changes restart with a count-in'}</small></div>
         <div className="improv-control-grid">
-          {variations && <label>Variation<select aria-label="Variation" value={variation} disabled={locked} onChange={event => setVariation(event.target.value as ImprovVariation)}>
+          {variations && <label>Variation<select aria-label="Variation" value={variation} disabled={locked} onChange={event => change({ variation: event.target.value as ImprovVariation })}>
             {VARIATIONS.filter(({ id }) => variations.includes(id)).map(({ id, label }) => <option value={id} key={id}>{label}</option>)}
           </select></label>}
-          <label>Chords<select value={harmony} disabled={locked} onChange={event => setHarmony(event.target.value as ImprovHarmony)}>{HARMONIES.map(({ id, label }) => <option value={id} key={id}>{label}</option>)}</select></label>
-          <label>Minor key<select value={key} disabled={locked} onChange={event => setKey(event.target.value)}>{IMPROV_KEYS.map(keyName => <option key={keyName} value={keyName}>{keyName} minor</option>)}</select></label>
-          {canSetStrings && <label>Strings<select value={stringBand} disabled={locked} onChange={event => setStringBand(event.target.value as ImprovStringBand)}>
+          {!modal && <label>Chords<select value={harmony} disabled={locked} onChange={event => change({ harmony: event.target.value as ImprovHarmony })}>{HARMONIES.map(({ id, label }) => <option value={id} key={id}>{label}</option>)}</select></label>}
+          <label>{drill === 'mode-cycle' ? 'Major key' : modal ? 'Tonic' : 'Minor key'}<select value={key} disabled={locked} onChange={event => change({ key: event.target.value })}>{IMPROV_KEYS.map(keyName => <option key={keyName} value={keyName}>{keyName}{drill === 'mode-cycle' ? ' major' : modal ? '' : ' minor'}</option>)}</select></label>
+          {drill === 'parallel-modes' && <label>Mode<select value={modalMode} disabled={locked} onChange={event => change({ modalMode: event.target.value as typeof modalMode })}>
+            <option value="">Cycle all seven</option>
+            {IMPROV_MODES.map(mode => <option key={mode} value={mode}>{modeName(mode)}</option>)}
+          </select></label>}
+          {drill === 'arpeggio' && <>
+            <label>Arpeggio bars<select value={arpeggioCadence} disabled={locked} onChange={event => change({ arpeggioCadence: event.target.value as typeof arpeggioCadence })}>
+              <option value="all">Every chord</option><option value="alternate">Every other chord</option>
+            </select></label>
+            <label>Notes per arpeggio<select value={arpeggioLength} disabled={locked} onChange={event => change({ arpeggioLength: Number(event.target.value) })}>
+              <option value={0}>Vary</option>
+              {[3, 4, 5, 6, 7, 8].map(length => <option key={length} value={length}>{length} notes</option>)}
+            </select></label>
+            <label>Start on<select value={arpeggioStart} disabled={locked} onChange={event => change({ arpeggioStart: Number(event.target.value) as typeof arpeggioStart })}>
+              <option value={0}>Vary</option><option value={1}>Root</option><option value={3}>Third</option><option value={5}>Fifth</option>
+            </select></label>
+          </>}
+          {canSetStrings && <label>Strings<select value={stringBand} disabled={locked} onChange={event => change({ stringBand: event.target.value as ImprovStringBand })}>
             {STRING_BANDS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
           </select></label>}
           {canMove && drill !== 'shape-switch' && <label>Shape movement<select value={shapeMotion} disabled={locked}
-            onChange={event => setShapeMotion(event.target.value as typeof shapeMotion)}>
+            onChange={event => change({ shapeMotion: event.target.value as typeof shapeMotion })}>
             <option value="">Exercise default</option>
             {SHAPE_MOTIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select></label>}
           {canMove && (drill === 'shape-switch' || shapeMotion || variation === 'random') && <label>Bars per shape
-            <select value={barsPerShape} disabled={locked} onChange={event => setBarsPerShape(Number(event.target.value) as 1 | 2)}>
+            <select value={barsPerShape} disabled={locked} onChange={event => change({ barsPerShape: Number(event.target.value) as 1 | 2 })}>
               <option value={1}>One bar</option><option value={2}>Two bars</option>
             </select>
           </label>}
-          {drill === 'connect' && <label>Connector string<select value={connectorString} disabled={locked} onChange={event => setConnectorString(Number(event.target.value))}>
+          {drill === 'connect' && <label>Connector string<select value={connectorString} disabled={locked} onChange={event => change({ connectorString: Number(event.target.value) })}>
             <option value={0}>Auto</option>
             {STRING_NAMES.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
           </select></label>}
-          {canPhrase && <label>Phrasing<select value={phrasing} disabled={locked} onChange={event => setPhrasing(event.target.value as typeof phrasing)}>
+          {drill === 'connect' && <label>Shapes to connect<select value={connectorSpan} disabled={locked} onChange={event => change({
+            connectorSpan: event.target.value === 'all' ? 'all' : Number(event.target.value) as 2 | 3 | 4 | 5,
+          })}>
+            <option value={2}>2 · Adjacent</option><option value={3}>3 shapes</option><option value={4}>4 shapes</option>
+            <option value={5}>5 shapes</option><option value="all">All · Tour and return</option>
+          </select></label>}
+          {drill === 'connect' && <label>Chords in route<select value={connectorChordSpan} disabled={locked} onChange={event => change({
+            connectorChordSpan: event.target.value === 'all' ? 'all'
+              : event.target.value ? Number(event.target.value) as 2 | 3 | 4 | 5 : '',
+          })}>
+            <option value="">Exercise default</option>
+            {[2, 3, 4, 5].map(count => <option key={count} value={count}>{count} chords</option>)}
+            <option value="all">All chords</option>
+          </select></label>}
+          {canPhrase && <label>Phrasing<select value={phrasing} disabled={locked} onChange={event => change({ phrasing: event.target.value as typeof phrasing })}>
             <option value="">{drill === 'phrase' || drill === 'echo-rhythm' ? 'Exercise default' : 'No pattern'}</option>
             {Object.entries(PHRASES).map(([id, pattern]) => <option key={id} value={id}>{pattern.label}</option>)}
           </select></label>}
-          {drill === 'lick' && <label>Motif<select value={motif} disabled={locked} onChange={event => setMotif(event.target.value as typeof motif)}>
+          {drill === 'lick' && <label>Motif<select value={motif} disabled={locked} onChange={event => change({ motif: event.target.value as typeof motif })}>
             <option value="">Exercise pattern</option>
             {Object.entries(MOTIFS).map(([id, pattern]) => <option key={id} value={id}>{pattern.label}</option>)}
           </select></label>}
           {drill === 'lick' && motif && <>
-            <label>Enter on beat<select value={motifBeat} disabled={locked} onChange={event => setMotifBeat(Number(event.target.value) as typeof motifBeat)}>
+            <label>Enter on beat<select value={motifBeat} disabled={locked} onChange={event => change({ motifBeat: Number(event.target.value) as typeof motifBeat })}>
               {BEATS.map(value => <option key={value} value={value}>{value}</option>)}
             </select></label>
-            <label>Motif rhythm<select value={motifRhythm} disabled={locked} onChange={event => setMotifRhythm(event.target.value as typeof motifRhythm)}>
+            <label>Motif rhythm<select value={motifRhythm} disabled={locked} onChange={event => change({ motifRhythm: event.target.value as typeof motifRhythm })}>
               <option value="written">As written</option><option value="syncopated">Syncopated</option>
             </select></label>
           </>}
         </div>
+        <div className="improv-label-display"><DisplayModeToggle /></div>
         <fieldset className="improv-overlay-control">
           <legend>NECK OVERLAYS</legend>
-          <div>{OVERLAYS.filter(overlay => !earOnly || overlay.id === 'scale').map(({ id, label }) => <button
+          <div>{OVERLAYS.filter(({ id }) => earOnly ? id === 'scale' : !modal || id === 'scale' || id === 'chord' || id === 'target').map(({ id, label }) => <button
             key={id} type="button" className={overlays.has(id) ? 'is-selected' : ''} aria-pressed={overlays.has(id)}
-            onClick={() => toggleOverlay(id)}><i className={`overlay-swatch swatch-${id}`} />{label}</button>)}</div>
+            onClick={() => toggleOverlay(id)}><i className={`overlay-swatch swatch-${id}`} />{modal && id === 'scale' ? 'Mode notes' : label}</button>)}</div>
         </fieldset>
         {!earOnly && <details className="improv-theory">
           <summary>Why these notes?</summary>
-          <p><strong>{activeBar.chord.symbol} · {activeBar.chord.degree}</strong> in {plan.parentMajor} major. Chord tones: {chordNotes}.</p>
-          <p>Aim for a triad note when the backing changes chord. Use the pentatonic notes to move between those landings.</p>
+          <p><strong>{activeBar.chord.symbol} · {activeBar.chord.degree}</strong>{!modal && ` in ${plan.parentMajor} major`}. Chord tones: {chordNotes}.</p>
+          <p>{modal ? 'Use the triad as a landing point. The other marked notes give each mode its sound.'
+            : 'Aim for a triad note when the backing changes chord. Use the pentatonic notes to move between those landings.'}</p>
           {activeBar.added && <p>{activeBar.added.text}</p>}
         </details>}
       </div>
@@ -663,28 +816,28 @@ const ImprovStudio: React.FC<ImprovStudioProps> = ({ exercise, headingRef }) => 
       <div className="improv-control-panel improv-transport-panel">
         <div className="improv-panel-heading"><span>Backing track</span><small>Four beats per bar</small></div>
         <div className="improv-playback-options">
-          <label className="improv-range-control"><span>Tempo <b>{bpm} BPM</b></span><input aria-label="Tempo" type="range" min="50" max="160" step="1" value={bpm} disabled={locked} onChange={event => setBpm(Number(event.target.value))} /></label>
+          <label className="improv-range-control"><span>Tempo <b>{bpm} BPM</b></span><input aria-label="Tempo" type="range" min="50" max="160" step="1" value={bpm} disabled={locked} onChange={event => change({ bpm: Number(event.target.value) })} /></label>
           <label className="improv-range-control"><span>Backing level <b>{Math.round(volume * 100)}%</b></span><input aria-label="Backing volume" type="range" min="0" max="1" step="0.01" value={volume} disabled={capturing} onChange={event => setVolume(Number(event.target.value))} /></label>
-          <label className="improv-groove-control">Groove<select value={groove} disabled={locked} onChange={event => setGroove(event.target.value as ImprovGroove)}>
+          <label className="improv-groove-control">Groove<select value={groove} disabled={locked} onChange={event => change({ groove: event.target.value as ImprovGroove })}>
             <option value="pocket">Pocket</option><option value="soul">Soul</option><option value="rock">Rock</option><option value="shuffle">Shuffle</option><option value="half-time">Half-time</option>
           </select></label>
           {drill !== 'free' && <label className="improv-groove-control">Loop limit
-            <select value={roundLimit} disabled={locked} onChange={event => setRoundLimit(Number(event.target.value))}>
+            <select value={roundLimit} disabled={locked} onChange={event => change({ roundLimit: Number(event.target.value) })}>
               <option value={0}>Keep looping</option><option value={1}>One loop</option><option value={2}>Two loops</option><option value={4}>Four loops</option>
             </select>
           </label>}
         </div>
-        <p className="improv-audio-note">Backing plays the harmony and groove. It never plays the answer.</p>
+        <p className="improv-audio-note">Backing plays the harmony and groove. Guided exercises also play the marked example.</p>
       </div>
     </section>
 
-    {drill === 'free' && <ImprovTakes signature={takeSignature} description={backingDescription}
+    {drill === 'free' && <ImprovTakes signature={`v1:${backingDescription}:${plan.bars.map(bar => bar.chord.symbol).join(',')}`} description={backingDescription}
       playing={isPlaying} startBacking={transport.restart} stopBacking={transport.stop} onRecordingChange={setCapturing} />}
     <p className="improv-honesty-note">Play on your guitar. The studio does not listen to or grade your playing.</p>
-    <ImprovPractice exerciseId={exercise.id} group={preset?.group ?? ''} seconds={transport.seconds}
+    <ImprovPractice key={exercise.id} exerciseId={exercise.id} group={preset?.group ?? ''} seconds={transport.seconds}
       rounds={transport.rounds} playing={isPlaying} disabled={locked} onExercise={selectExercise} />
 
-    {!locked && transport.rounds > 0 && <div className="improv-rating">
+    {!isPlaying && !locked && transport.rounds > 0 && <div className="improv-rating">
       <PracticeRating exerciseId={exercise.id} exerciseType={exercise.type} timeSpentSeconds={transport.seconds} />
     </div>}
   </section>;

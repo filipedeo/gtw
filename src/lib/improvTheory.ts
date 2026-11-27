@@ -2,11 +2,11 @@ import { Note, Scale } from 'tonal';
 import { attackTicks, MOTIFS, PHRASES, playableArticulation, realizeMotif, splitBars } from '../data/improvMaterial';
 import type {
   ImprovAddedTone, ImprovBar, ImprovChord, ImprovCue, ImprovFrame, ImprovHit, ImprovLanding,
-  ImprovMark, ImprovPlan, ImprovPosition, ImprovRhythmEvent, ImprovSettings, ImprovShape,
+  ImprovMark, ImprovMode, ImprovPlan, ImprovPosition, ImprovRhythmEvent, ImprovSettings, ImprovShape,
   ImprovShapeGuide, ImprovStringBand, ImprovTabEvent, ImprovVariation,
 } from '../types/improv';
 
-export const IMPROV_KEYS: readonly string[] = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'];
+export const IMPROV_MODES: readonly ImprovMode[] = ['ionian', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'aeolian', 'locrian'];
 /** MIDI pitches in standard tuning, from high E to low E. */
 export const IMPROV_TUNING: readonly number[] = [64, 59, 55, 50, 45, 40];
 
@@ -137,6 +137,14 @@ function orderedVoicing(
   return best;
 }
 
+function arpeggioMidi(chordNotes: readonly number[], start: number, length: number, descending: boolean) {
+  const direction = descending ? -1 : 1;
+  return Array.from({ length }, (_, i) => {
+    const index = start + direction * i;
+    return chordNotes[mod(index, 3)] + 12 * Math.floor(index / 3);
+  });
+}
+
 /** Keep adjacent boxes in one physical register, including the shape 5/1 seam. */
 function alignConnectorGuides(
   shapes: ImprovShapeGuide[], start: ImprovShape, end: ImprovShape, direction: number, position: PositionAt,
@@ -235,6 +243,27 @@ function movement(settings: ImprovSettings) {
   if (settings.drill === 'changing' && settings.variation === 'random') return 'random';
 }
 
+function connectorSteps(span: NonNullable<ImprovSettings['connectorSpan']>) {
+  const outward = Array.from({ length: span === 'all' ? 5 : span }, (_, i) => i);
+  return span === 5 ? outward : outward.concat(outward.slice(1, -1).reverse());
+}
+
+function chordRoute(progression: readonly ImprovChord[], available: readonly ImprovChord[], span: ImprovSettings['connectorChordSpan']) {
+  if (!span || span === 'all') return progression;
+  const route = new Map<string, ImprovChord>();
+  for (const item of [...progression, ...available]) {
+    route.set(item.symbol, item);
+    if (route.size === span) break;
+  }
+  return [...route.values()];
+}
+
+function commonMultiple(a: number, b: number): number {
+  let count = a;
+  while (count % b !== 0) count += a;
+  return count;
+}
+
 function shapeSchedule(settings: ImprovSettings, motion: ReturnType<typeof movement>, count: number, random: () => number): ImprovShape[] {
   if (motion === 'random') {
     const result: ImprovShape[] = [settings.shape, ...shuffle(SHAPES.filter(shape => shape !== settings.shape), random)];
@@ -251,7 +280,8 @@ function shapeSchedule(settings: ImprovSettings, motion: ReturnType<typeof movem
   }
   if (settings.drill === 'connect' || (settings.drill === 'lick' && settings.variation === 'transfer')) {
     const direction = settings.variation === 'down' ? -1 : 1;
-    return Array.from({ length: count }, (_, i) => SHAPES[mod(settings.shape - 1 + direction * (i % 2), 5)]);
+    const steps = connectorSteps(settings.drill === 'connect' ? settings.connectorSpan ?? 2 : 2);
+    return Array.from({ length: count }, (_, i) => SHAPES[mod(settings.shape - 1 + direction * steps[i % steps.length], 5)]);
   }
   return Array.from({ length: count }, () => settings.shape);
 }
@@ -436,12 +466,67 @@ const COLOURS: Readonly<Record<string, readonly [number, string][]>> = {
   'ii°/vi': [[5, '11'], [8, 'b13']], 'V/vi': [[5, '11'], [8, 'b13']],
 };
 
+function buildModalPlan(settings: ImprovSettings, key: string): ImprovPlan {
+  const relative = settings.drill === 'mode-cycle';
+  const major = Scale.get(`${key} major`).notes;
+  const cycle = relative ? [...IMPROV_MODES, ...IMPROV_MODES.slice(1, -1).reverse()]
+    : settings.modalMode ? [settings.modalMode] : IMPROV_MODES;
+  const bars: ImprovBar[] = [];
+  const frames: ImprovFrame[] = [];
+  const strings = allowedStrings(settings.strings);
+  for (const [bar, mode] of cycle.entries()) {
+    const tonic = relative ? major[IMPROV_MODES.indexOf(mode)] : key;
+    const scale = Scale.get(`${tonic} ${mode}`).notes;
+    const pitchClasses = scale.map(note => Note.chroma(note)!);
+    const offset = (degree: number) => mod(pitchClasses[degree] - pitchClasses[0], 12);
+    const quality = offset(4) === 6 ? 'diminished' : offset(2) === 4 ? 'major' : 'minor';
+    const harmony = chord(tonic, '1', quality);
+    const position: PositionAt = (string, fret) => {
+      const midi = IMPROV_TUNING[string - 1] + fret;
+      return { string, fret, midi, note: scale[pitchClasses.indexOf(chroma(midi))] };
+    };
+    const positions: ImprovPosition[] = [];
+    const marks: ImprovMark[] = [];
+    for (const string of strings) {
+      for (let fret = 0; fret <= 22; fret++) {
+        const degree = pitchClasses.indexOf(chroma(IMPROV_TUNING[string - 1] + fret));
+        if (degree === -1) continue;
+        const note = position(string, fret);
+        positions.push(note);
+        marks.push({ ...note, kind: 'scale' });
+        if (degree === 0 || degree === 2 || degree === 4) {
+          marks.push({ ...note, kind: 'chord' }, { ...note, kind: 'target' });
+        }
+      }
+    }
+    const guide = { shape: settings.shape, minFret: 0, maxFret: 22, positions };
+    const descending = bar % 2 === 1;
+    const pitches = [...pitchClasses.map((_, degree) => harmony.midi[0] + offset(degree)), harmony.midi[0] + 12];
+    if (descending) pitches.reverse();
+    const run = relative ? orderedVoicing(pitches, guide, strings, position) : [];
+    const hits = run.map((_, i) => i * 2);
+    const name = `${tonic} ${mode[0].toUpperCase()}${mode.slice(1)}`;
+    const prompt = relative ? `${descending ? 'Descend' : 'Ascend'} in ${name}`
+      : `Play in ${name}; land on a marked chord tone`;
+    bars.push({ chord: harmony, cue: 'mode', shape: guide.shape, mode, tonic, guide, strings,
+      cells: [], hits, landings: [], rhythm: rhythmFor(hits), tab: [] });
+    for (let tick = 0; tick < 16; tick++) {
+      const activeNote = run[Math.floor(tick / 2)];
+      frames.push({ bar, beat: Math.floor(tick / 4) + 1, cue: 'mode', prompt, shape: guide.shape,
+        nextShape: guide.shape, marks, path: [], activeNote, rhythmHit: false,
+        notes: activeNote && tick % 2 === 0 ? [{ midi: activeNote.midi, length: 2 }] : [] });
+    }
+  }
+  return { minorTonic: key, parentMajor: key, bars, frames, shapes: [] };
+}
+
 /** Build a self-contained, deterministic practice timeline in the relative-major frame. */
 export function buildImprovPlan(settings: ImprovSettings): ImprovPlan {
   const { drill, variation } = settings;
   const tonic = Note.chroma(settings.key);
   if (tonic === undefined) throw new Error(`Invalid minor tonic: ${settings.key}`);
   const minorTonic = Note.pitchClass(settings.key);
+  if (drill === 'mode-cycle' || drill === 'parallel-modes') return buildModalPlan(settings, minorTonic);
   const parentMajor = Note.transpose(minorTonic, '3m');
   const major = Scale.get(`${parentMajor} major`).notes;
   const spellings: string[] = [];
@@ -458,24 +543,31 @@ export function buildImprovPlan(settings: ImprovSettings): ImprovPlan {
   const mediant = chord(major[2], 'iii', 'minor');
   const majorTonic = chord(major[0], 'I', 'major');
   const target = settings.harmony === 'dominant' ? dominant : settings.harmony === 'mediant' ? mediant : majorTonic;
-  const progression = settings.harmony === 'changes'
+  const backing = settings.harmony === 'changes'
     ? [home, dominant, subdominant, mediant, home, dominant, subdominant, majorTonic]
     : settings.harmony === 'relative-major' ? [majorTonic, dominant, home, subdominant]
     : settings.harmony === 'turnaround'
       ? [home, chord(major[6], 'ii°/vi', 'diminished'), chord(major[2], 'V/vi', 'major'), home]
       : [home, target];
+  const chordSpan = drill === 'connect' ? settings.connectorChordSpan : undefined;
+  const progression = chordRoute(backing, [home, dominant, subdominant, mediant, majorTonic], chordSpan);
   const shapes = guides(tonic, position);
   const random = randomGenerator(settings.seed);
   const motion = movement(settings);
-  const count = motion === 'skip' || (motion === 'random' && drill === 'shape-switch') ? 10 : 8;
+  const connectorSpan = settings.connectorSpan ?? 2;
+  const count = drill === 'connect' && (connectorSpan !== 2 || chordSpan)
+    ? commonMultiple(connectorSteps(connectorSpan).length, progression.length)
+    : motion === 'skip' || (motion === 'random' && drill === 'shape-switch') ? 10 : 8;
   const timing = motifTiming(settings);
   const transfers = drill === 'lick' && variation === 'transfer';
   const hold = transfers ? timing?.length ?? 1 : motion ? settings.barsPerShape ?? 1 : 1;
   const schedule = shapeSchedule(settings, motion, transfers ? count / hold : count, random)
     .flatMap(shape => hold === 2 ? [shape, shape] : [shape]);
-  if (drill === 'connect') alignConnectorGuides(shapes, schedule[0], schedule[1], variation === 'down' ? -1 : 1, position);
-  const route = motion || transfers
-    ? placeGuides(shapes, schedule, motion === 'down' || motion === 'up', position)
+  if (drill === 'connect' && connectorSpan === 2) {
+    alignConnectorGuides(shapes, schedule[0], schedule[1], variation === 'down' ? -1 : 1, position);
+  }
+  const route = motion || transfers || (drill === 'connect' && connectorSpan !== 2)
+    ? placeGuides(shapes, schedule, drill === 'connect' || motion === 'down' || motion === 'up', position)
     : schedule.map(shape => shapes[shape - 1]);
   const strings = allowedStrings(settings.strings);
   const stringBand = settings.stringBand;
@@ -492,7 +584,7 @@ export function buildImprovPlan(settings: ImprovSettings): ImprovPlan {
     const next = route[(barIndex + 1) % route.length];
     const { shape } = guide;
     const currentChord = progression[barIndex % progression.length];
-    const targetBar = targeted && barIndex % 2 === 1;
+    const targetBar = targeted && (barIndex % 2 === 1 || (drill === 'arpeggio' && settings.arpeggioCadence !== 'alternate'));
     const named = motif?.bars[barIndex];
     const cue: ImprovCue = named ? named.cue
       : targetBar ? drill === 'arpeggio' ? 'arpeggio' : drill === 'anchor' ? 'anchor' : 'target'
@@ -513,11 +605,16 @@ export function buildImprovPlan(settings: ImprovSettings): ImprovPlan {
       const skipStrings = strings.filter((_, i) => i % 2 === 0).concat(strings.filter((_, i) => i % 2 === 1));
       boxNotes = skipStrings.flatMap(string => selected.filter(p => p.string === string));
     }
-    const ordered = drill === 'arpeggio' || drill === 'ordered' || drill === 'shuffle' || drill === 'changing';
+    const ordered = drill === 'ordered' || drill === 'shuffle' || drill === 'changing';
     const triad = targetBar && ordered
       ? orderedVoicing(currentChord.midi, guide, chosenStrings, position)
       : currentChord.midi.map(pitch => nearestPitch(pitch, guide, chosenStrings, position));
     const orderedTriad = drill === 'shuffle' ? shuffle(triad, random) : varied(triad, variation, random);
+    const arpStart = settings.arpeggioStart ? (settings.arpeggioStart - 1) / 2 : mod(barIndex + settings.seed, 3);
+    const arpLength = settings.arpeggioLength ?? 3 + mod(barIndex * 5 + settings.seed, 6);
+    const arpMidi = cue === 'arpeggio' ? arpeggioMidi(currentChord.midi, arpStart, arpLength, variation === 'down') : [];
+    const arpRun = arpMidi.length ? orderedVoicing(arpMidi, guide, chosenStrings, position) : [];
+    const arpeggio = arpRun.length ? arpRun : arpMidi.map(pitch => nearestPitch(pitch, guide, chosenStrings, position));
     let path: ImprovPosition[] = [];
     if (drill === 'connect') {
       if (settings.connectorString && chosenStrings.includes(settings.connectorString)) {
@@ -545,7 +642,7 @@ export function buildImprovPlan(settings: ImprovSettings): ImprovPlan {
         if (variation === 'resolve' && cue === 'answer') hits.push(12);
         break;
       case 'phrase': hits = attackTicks(skeleton ?? []); break;
-      case 'arpeggio': hits = [0, 2, 4, 6, 8, 10, 12, 14]; break;
+      case 'arpeggio': hits = arpeggio.map((_, i) => i * 2); break;
       case 'connect': hits = path.map((_, i) => Math.max(0, 16 - path.length * 2) + (path.length > 8 ? i : i * 2)); break;
       case 'foundations': hits = variation === 'two-strings' ? [] : [0, 2, 4, 6, 8, 10, 12, 14]; break;
       case 'free': case 'anchor': case 'shape-switch': case 'extensions': hits = []; break;
@@ -555,7 +652,7 @@ export function buildImprovPlan(settings: ImprovSettings): ImprovPlan {
     const colourSpecs = COLOURS[currentChord.degree];
     const colours = drill === 'extensions'
       ? colourSpecs.map(([interval]) => nearestPitch(currentChord.midi[0] + interval, guide, chosenStrings, position)) : [];
-    let targets = targetBar ? drill === 'beat-three' ? [triad[Math.floor(barIndex / 2) % triad.length]] : orderedTriad
+    let targets = cue === 'arpeggio' ? arpeggio : targetBar ? drill === 'beat-three' ? [triad[Math.floor(barIndex / 2) % triad.length]] : orderedTriad
       : drill === 'extensions' ? colours : path.length ? path : boxNotes;
     if (stage && targetBar) {
       if (stage === 'fixed') targets = [triad[0]];
@@ -593,7 +690,7 @@ export function buildImprovPlan(settings: ImprovSettings): ImprovPlan {
 
     let marks = stage === 'ear' ? selected.map((note): ImprovMark => ({ ...note, kind: 'scale' }))
       : makeMarks(guide, chosenStrings, currentChord.midi,
-        cue === 'arpeggio' || (cue === 'target' && !stage && drill !== 'beat-three') ? triad : landings.flatMap(landing => landing.note ? [landing.note] : []),
+        cue === 'arpeggio' ? arpeggio : cue === 'target' && !stage && drill !== 'beat-three' ? triad : landings.flatMap(landing => landing.note ? [landing.note] : []),
         path, colours, tonic, position);
     if (cue === 'anchor') {
       const nearby = chosenStrings.flatMap(string => currentChord.midi.map(pitch => nearestPitch(pitch, guide, [string], position)));
@@ -611,7 +708,7 @@ export function buildImprovPlan(settings: ImprovSettings): ImprovPlan {
       })) : []);
     const rhythm = skeleton ? phraseWithLandings(skeleton, landings)
       : drill === 'lick' ? tab
-      : drill === 'echo-rhythm' || drill === 'echo-melody' ? rhythmFor(hits) : [];
+      : cue === 'arpeggio' || drill === 'echo-rhythm' || drill === 'echo-melody' ? rhythmFor(hits) : [];
     const cells = phraseBar ? Array.from({ length: 4 }, (_, beat) => {
       const tick = beat * 4;
       return rhythm.some(event => event.kind === 'note' && !event.tied && event.tick >= tick && event.tick < tick + 4) ? 'play' as const

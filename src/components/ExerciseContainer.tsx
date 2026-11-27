@@ -262,7 +262,7 @@ const ExerciseContainer: React.FC<{ exerciseHeadingRef: RefObject<HTMLHeadingEle
   if (currentExercise?.type === 'improv-studio') {
     return (
       <div className="improv-workspace" data-exercise-container>
-        <ErrorBoundary key={currentExercise.id}>
+        <ErrorBoundary>
           <Suspense fallback={<LoadingSpinner message="Loading Improv Studio..." />}>
             <ImprovStudio exercise={currentExercise} headingRef={exerciseHeadingRef} />
           </Suspense>

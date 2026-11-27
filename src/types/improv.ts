@@ -5,7 +5,7 @@ export type { ImprovMotifId, ImprovMotifRhythm, ImprovPhraseId };
 export type ImprovDrill =
   | 'arpeggio' | 'target-ladder' | 'ordered' | 'shuffle' | 'beat-three' | 'changing' | 'anchor'
   | 'echo-rhythm' | 'echo-melody' | 'phrase' | 'foundations' | 'connect'
-  | 'shape-switch' | 'lick' | 'extensions' | 'free';
+  | 'shape-switch' | 'lick' | 'extensions' | 'mode-cycle' | 'parallel-modes' | 'free';
 
 export type ImprovVariation =
   | 'up' | 'down' | 'skip' | 'random' | 'two-strings' | 'three-strings'
@@ -13,9 +13,11 @@ export type ImprovVariation =
 /** Chord loops, named in the relative-major frame; vi is the minor home chord. */
 export type ImprovHarmony = 'dominant' | 'mediant' | 'tonic' | 'changes' | 'turnaround' | 'relative-major';
 export type ImprovShape = 1 | 2 | 3 | 4 | 5;
+export type ImprovMode = 'ionian' | 'dorian' | 'phrygian' | 'lydian' | 'mixolydian' | 'aeolian' | 'locrian';
+type ImprovConnectorSpan = 2 | 3 | 4 | 5 | 'all';
 export type ImprovCell = 'play' | 'hold' | 'rest';
 export type ImprovCue = 'improvise' | 'target' | 'arpeggio' | 'anchor' | 'listen'
-  | 'answer' | 'phrase' | 'connect' | 'switch' | 'lick' | 'colour';
+  | 'answer' | 'phrase' | 'connect' | 'switch' | 'lick' | 'colour' | 'mode';
 export type ImprovGroove = 'pocket' | 'soul' | 'rock' | 'shuffle' | 'half-time';
 /**
  * Target-ladder difficulty: one repeated chord tone, a seeded tone per bar, two tones on
@@ -34,7 +36,7 @@ export interface ImprovSettings {
   drill: ImprovDrill;
   variation: ImprovVariation;
   harmony: ImprovHarmony;
-  /** Spelled tonic of the relative minor, e.g. A or F#. */
+  /** Minor tonic for pentatonic drills, major tonic for the mode cycle, or shared tonic for parallel modes. */
   key: string;
   shape: ImprovShape;
   /** 1 is high E, 6 is low E. A `stringBand` other than 'all' replaces this. */
@@ -50,6 +52,14 @@ export interface ImprovSettings {
   barsPerShape?: 1 | 2;
   /** Preferred connector string (1 is high E); used when a path exists on it. */
   connectorString?: number;
+  connectorSpan?: ImprovConnectorSpan;
+  connectorChordSpan?: ImprovConnectorSpan;
+  /** Variations default to every chord, 3–8 notes, and the root, third, or fifth in turn. */
+  arpeggioCadence?: 'all' | 'alternate';
+  arpeggioLength?: number;
+  arpeggioStart?: 1 | 3 | 5;
+  /** Keep one mode in the parallel drill instead of cycling through all seven. */
+  modalMode?: ImprovMode;
   /** Phrase skeleton for the phrase and echo-rhythm drills, or as an overlay on free and target bars. */
   phrasing?: ImprovPhraseId;
   /** Motif for the lick drill; switches it to motif bars paired with chord-tone bars. */
@@ -133,6 +143,8 @@ export interface ImprovBar {
   chord: ImprovChord;
   cue: ImprovCue;
   shape: ImprovShape;
+  mode?: ImprovMode;
+  tonic?: string;
   /** One cell per quarter-note beat when the bar follows a phrase, or empty. */
   cells: readonly ImprovCell[];
   /** Sixteenth offsets (0 to 15) to play, echo, or target. */

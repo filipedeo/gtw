@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { Exercise } from '../types/exercise';
 import { useGuitarStore } from '../stores/guitarStore';
 import { useAudioStore } from '../stores/audioStore';
@@ -12,9 +12,9 @@ import DisplayModeToggle from './DisplayModeToggle';
 import PracticeRating from './PracticeRating';
 import ActiveRecallPanel from './ActiveRecallPanel';
 import { useActiveRecall } from '../hooks/useActiveRecall';
-import CollapsibleSection from './CollapsibleSection';
-import ExerciseControlGroup from './ExerciseControlGroup';
+import { XIcon } from './icons';
 import ScaleNotesDisplay from './ScaleNotesDisplay';
+import './modalPractice.css';
 
 interface ModalPracticeExerciseProps {
   exercise: Exercise;
@@ -54,6 +54,8 @@ const ModalPracticeExercise: React.FC<ModalPracticeExerciseProps> = ({ exercise 
   const [selectedKey, setSelectedKey] = useState('A');
   const [showCharacteristicNote, setShowCharacteristicNote] = useState(true);
   const [showFullFretboard, setShowFullFretboard] = useState(false);
+  const detailsId = useId();
+  const detailsHeadingId = useId();
 
   const keys = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
@@ -106,15 +108,13 @@ const ModalPracticeExercise: React.FC<ModalPracticeExerciseProps> = ({ exercise 
   }, [selectedKey, isDroneActive, setDroneConfig]);
 
   // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      clearHighlights();
-      if (isDroneActive) {
-        stopDrone();
-        setDroneActive(false);
-      }
-    };
-  }, [clearHighlights, isDroneActive, setDroneActive]);
+  useEffect(() => () => {
+    clearHighlights();
+    if (useAudioStore.getState().isDroneActive) {
+      stopDrone();
+      setDroneActive(false);
+    }
+  }, [clearHighlights, setDroneActive]);
 
   const handleToggleDrone = async () => {
     await initAudio();
@@ -131,146 +131,68 @@ const ModalPracticeExercise: React.FC<ModalPracticeExerciseProps> = ({ exercise 
 
   return (
     <div className="space-y-6">
-      {/* Mode Selection */}
-      <ExerciseControlGroup label="Mode">
-        <div className="space-y-2 pt-1">
-          {MODE_CATEGORIES.map(cat => {
-            const modesInCat = MODES.filter(m => m.category === cat.category);
-            if (modesInCat.length === 0) return null;
-            return (
-              <div key={cat.category}>
-                <div className="text-xs font-medium mb-1" style={{ color: 'var(--text-muted)' }}>{cat.label}</div>
-                <div className="flex flex-wrap gap-1">
-                  {modesInCat.map((mode) => (
-                    <button
-                      key={mode.name}
-                      onClick={() => setSelectedMode(mode.name)}
-                      className={`px-2 py-1.5 rounded-lg font-medium transition-all text-xs ${
-                        selectedMode === mode.name ? 'btn-primary' : ''
-                      }`}
-                      style={selectedMode !== mode.name ? {
-                        backgroundColor: 'var(--bg-tertiary)',
-                        color: 'var(--text-secondary)',
-                        minHeight: 'auto',
-                      } : { minHeight: 'auto' }}
-                    >
-                      {mode.displayName}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </ExerciseControlGroup>
-
-      {/* Key Selection */}
-      <ExerciseControlGroup label="Key">
-        <div className="flex flex-wrap gap-1 pt-1">
-          {keys.map((key) => (
-            <button
-              key={key}
-              onClick={() => setSelectedKey(key)}
-              className={`px-3 py-2 rounded-lg font-medium transition-all min-w-[44px] ${
-                selectedKey === key ? 'btn-primary' : ''
-              }`}
-              style={selectedKey !== key ? {
-                backgroundColor: 'var(--bg-tertiary)',
-                color: 'var(--text-secondary)'
-              } : {}}
-            >
-              {key}
-            </button>
-          ))}
-        </div>
-      </ExerciseControlGroup>
-
-      {/* Scale Notes Display */}
-      {currentModeInfo && (
-        <ScaleNotesDisplay
-          keyName={selectedKey}
-          scaleName={selectedMode}
-          displayName={currentModeInfo.displayName}
-          formula={currentModeInfo.formula}
+      <div className="modal-practice-layout">
+        <Fretboard
+          hideNoteNames={recall.hideNames}
+          revealedPositions={recall.revealed}
+          onNoteClick={recall.active ? recall.onFretClick : undefined}
         />
-      )}
-
-      {/* Mode Info */}
-      {currentModeInfo && (
-        <div className="p-4 rounded-lg" style={{ backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--accent-primary)' }}>
-          <h4 className="font-medium mb-2" style={{ color: 'var(--accent-primary)' }}>{currentModeInfo.displayName}</h4>
-          <p className="text-sm mb-2" style={{ color: 'var(--text-secondary)' }}>
-            {currentModeInfo.description}
-          </p>
-          <p className="text-sm" style={{ color: 'var(--text-primary)' }}>
-            <strong>Characteristic Note:</strong> {currentModeInfo.characteristicNote}
-          </p>
-          <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-            This note distinguishes the mode from its neighbors. Emphasize it in your playing.
-          </p>
-        </div>
-      )}
-
-      {/* Drone Control */}
-      <div className="flex items-center justify-between p-4 rounded-lg" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
-        <div>
-          <h4 className="font-medium" style={{ color: 'var(--text-primary)' }}>Drone</h4>
-          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Play a {selectedKey} drone to practice over
-          </p>
-        </div>
-        <button
-          onClick={handleToggleDrone}
-          className="px-6 py-2 rounded-lg font-medium transition-colors text-white"
-          style={{ backgroundColor: isDroneActive ? 'var(--error)' : 'var(--success)' }}
-        >
-          {isDroneActive ? 'Stop Drone' : 'Start Drone'}
-        </button>
+        <aside className="modal-practice-controls" aria-label="Mode practice controls">
+          <div className="modal-practice-heading">
+            <strong>{selectedKey} {currentModeInfo?.displayName}</strong>
+            {currentModeInfo && <button type="button" className="course-help modal-practice-help"
+              popoverTarget={detailsId} aria-haspopup="dialog">Mode details</button>}
+          </div>
+          <div className="modal-practice-selectors">
+            <label>Mode
+              <select value={selectedMode} onChange={event => setSelectedMode(event.target.value)}>
+                {MODE_CATEGORIES.map(({ label, category }) => (
+                  <optgroup key={category} label={label}>
+                    {MODES.filter(mode => mode.category === category).map(mode =>
+                      <option key={mode.name} value={mode.name}>{mode.displayName}</option>,
+                    )}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <label>Key
+              <select value={selectedKey} onChange={event => setSelectedKey(event.target.value)}>
+                {keys.map(key => <option key={key}>{key}</option>)}
+              </select>
+            </label>
+          </div>
+          <DisplayModeToggle />
+          <label className="modal-practice-check">
+            <input type="checkbox" checked={showCharacteristicNote}
+              onChange={event => setShowCharacteristicNote(event.target.checked)} />
+            Highlight characteristic note
+          </label>
+          <label className="modal-practice-check">
+            <input type="checkbox" checked={showFullFretboard}
+              onChange={event => setShowFullFretboard(event.target.checked)} />
+            Highlight all frets
+          </label>
+          <div className="modal-practice-drone">
+            <span>{selectedKey} drone</span>
+            <button type="button" className="course-help" onClick={handleToggleDrone}>
+              {isDroneActive ? 'Stop Drone' : 'Start Drone'}
+            </button>
+          </div>
+        </aside>
       </div>
-
-      <Fretboard
-        hideNoteNames={recall.hideNames}
-        revealedPositions={recall.revealed}
-        onNoteClick={recall.active ? recall.onFretClick : undefined}
-      />
-
-      {/* Display Options */}
-      <div className="flex flex-wrap items-center gap-4">
-        <label className="flex items-center gap-2 text-sm min-h-[var(--target-min)]" style={{ color: 'var(--text-primary)' }}>
-          <input
-            type="checkbox"
-            checked={showCharacteristicNote}
-            onChange={(e) => setShowCharacteristicNote(e.target.checked)}
-            className="rounded"
-          />
-          Highlight characteristic note
-        </label>
-        <label className="flex items-center gap-2 text-sm min-h-[var(--target-min)]" style={{ color: 'var(--text-primary)' }}>
-          <input
-            type="checkbox"
-            checked={showFullFretboard}
-            onChange={(e) => setShowFullFretboard(e.target.checked)}
-            className="rounded"
-          />
-          Full fretboard
-        </label>
-        <DisplayModeToggle />
-      </div>
-
-      {/* Practice Tips */}
-      <CollapsibleSection title="Practice Tips" defaultOpen={false} titleColor="var(--warning)">
-        <div className="p-4 rounded-lg" style={{ backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--warning)' }}>
-          <ul className="text-sm space-y-1 list-disc list-inside" style={{ color: 'var(--text-secondary)' }}>
-            <li>Start and end your phrases on the root note ({selectedKey})</li>
-            <li>Emphasize the characteristic note ({currentModeInfo?.characteristicNote})</li>
-            <li>Try playing the scale ascending and descending</li>
-            <li>Create short melodic phrases using the highlighted notes</li>
-            <li>Listen to how the mode sounds against the drone</li>
-          </ul>
+      {currentModeInfo && <section className="course-guide modal-practice-details" id={detailsId}
+        popover="auto" role="dialog" aria-labelledby={detailsHeadingId}>
+        <div className="course-guide-heading">
+          <h3 id={detailsHeadingId}>{selectedKey} {currentModeInfo.displayName}</h3>
+          <button type="button" className="course-guide-close" aria-label="Close mode details"
+            popoverTarget={detailsId} popoverTargetAction="hide"><XIcon size={18} /></button>
         </div>
-      </CollapsibleSection>
-
-      {/* Self-Assessment */}
+        <p>{currentModeInfo.description}</p>
+        <p><strong>Characteristic note:</strong> {currentModeInfo.characteristicNote}</p>
+        <ScaleNotesDisplay keyName={selectedKey} scaleName={selectedMode} displayName={currentModeInfo.displayName}
+          formula={currentModeInfo.formula} />
+        <p>Start or end on {selectedKey}. Emphasize the characteristic note and listen to how it sounds over the drone.</p>
+      </section>}
       <ActiveRecallPanel recall={recall} />
       <PracticeRating exerciseId={exercise.id} exerciseType={exercise.type} />
     </div>
